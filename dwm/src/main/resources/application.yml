@@ -1,0 +1,141 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /api/v1
+    session:
+      timeout: ${DWM_AUTH_SESSION_IDLE_MINUTES:60}m
+      cookie:
+        http-only: true
+        same-site: lax
+  shutdown: graceful
+
+spring:
+  application:
+    name: dwm-server
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://dwm-postgres:5432/dwm}
+    username: ${SPRING_DATASOURCE_USERNAME:dwm}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DWM_EXECUTION_CONNECTION_POOL_SIZE:4}
+      pool-name: dwm-hikari
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    schemas: dwm
+    default-schema: dwm
+    baseline-on-migrate: true
+    clean-disabled: true
+  jackson:
+    time-zone: Asia/Shanghai
+    default-property-inclusion: always
+  mvc:
+    problemdetails:
+      enabled: false
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+        hive:
+          include: hive
+          show-components: always
+    info:
+      env:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  default-consumes-media-type: application/json
+  default-produces-media-type: application/json
+
+dwm:
+  scheduler:
+    enabled: ${DWM_SCHEDULER_ENABLED:true}
+  execution:
+    max-concurrent: ${DWM_EXECUTION_MAX_CONCURRENT:1}
+    write-concurrency: ${DWM_EXECUTION_WRITE_CONCURRENCY:1}
+    connection-pool-size: ${DWM_EXECUTION_CONNECTION_POOL_SIZE:4}
+    per-cluster-limit: ${DWM_EXECUTION_PER_CLUSTER_LIMIT:3}
+    per-team-limit: ${DWM_EXECUTION_PER_TEAM_LIMIT:3}
+    per-repository-limit: ${DWM_EXECUTION_PER_REPOSITORY_LIMIT:3}
+    per-dag-parallel: ${DWM_EXECUTION_PER_DAG_PARALLEL:3}
+    per-cluster-queue-max: ${DWM_EXECUTION_PER_CLUSTER_QUEUE_MAX:50}
+    per-team-queue-max: ${DWM_EXECUTION_PER_TEAM_QUEUE_MAX:10}
+    query-timeout-sec: ${DWM_EXECUTION_QUERY_TIMEOUT_SEC:600}
+    lock-wait-sec: ${DWM_EXECUTION_LOCK_WAIT_SEC:60}
+    lock-wait-write-sec: ${DWM_EXECUTION_LOCK_WAIT_WRITE_SEC:300}
+    lock-wait-total-sec: ${DWM_EXECUTION_LOCK_WAIT_TOTAL_SEC:600}
+    lock-heartbeat-sec: ${DWM_EXECUTION_LOCK_HEARTBEAT_SEC:10}
+    max-retries: ${DWM_EXECUTION_MAX_RETRIES:1}
+    retry-backoff-sec: ${DWM_EXECUTION_RETRY_BACKOFF_SEC:30}
+    result:
+      preview:
+        max-rows: ${DWM_EXECUTION_RESULT_PREVIEW_MAX_ROWS:500}
+        max-bytes: ${DWM_EXECUTION_RESULT_PREVIEW_MAX_BYTES:1048576}
+      max-rows: ${DWM_EXECUTION_RESULT_MAX_ROWS:5000}
+      max-bytes: ${DWM_EXECUTION_RESULT_MAX_BYTES:5242880}
+  auth:
+    register-enabled: ${DWM_AUTH_REGISTER_ENABLED:true}
+    sso-enabled: ${DWM_AUTH_SSO_ENABLED:false}
+    local-login-enabled: ${DWM_AUTH_LOCAL_LOGIN_ENABLED:true}
+    login-max-failures: ${DWM_AUTH_LOGIN_MAX_FAILURES:0}
+    login-failure-window-sec: ${DWM_AUTH_LOGIN_FAILURE_WINDOW_SEC:60}
+    session-idle-minutes: ${DWM_AUTH_SESSION_IDLE_MINUTES:60}
+    team-role-cache-ttl-sec: ${DWM_AUTH_TEAM_ROLE_CACHE_TTL_SEC:60}
+  crypto:
+    master-key: ${DWM_SECRETS_MASTER_KEY:}
+    previous-key: ${DWM_SECRETS_MASTER_KEY_PREVIOUS:}
+    key-version: ${DWM_SECRETS_KEY_VERSION:1}
+  connections:
+    allowed-hosts: "${DWM_CONNECTIONS_ALLOWED_HOSTS:host.docker.internal:10000,localhost:10000,127.0.0.1:10000}"
+  dag:
+    max-depth: ${DWM_DAG_MAX_DEPTH:20}
+    max-nodes: ${DWM_DAG_MAX_NODES:50}
+  hive:
+    jdbc-url: ${DWM_HIVE_JDBC_URL:jdbc:hive2://host.docker.internal:10000/default}
+    driver-jar-path: ${DWM_HIVE_DRIVER_JAR_PATH:target/hive-driver/hive-jdbc-3.1.3-standalone.jar}
+  monitor:
+    probe-interval-sec: ${DWM_MONITOR_PROBE_INTERVAL_SEC:30}
+    dag-stuck-sec: ${DWM_MONITOR_DAG_STUCK_SEC:900}
+    team-active-warn-threshold: ${DWM_MONITOR_TEAM_ACTIVE_WARN_THRESHOLD:3}
+    heap:
+      enabled: ${DWM_MONITOR_HEAP_ENABLED:true}
+      jmx-port: ${DWM_MONITOR_HEAP_JMX_PORT:10002}
+      probe-timeout-ms: ${DWM_MONITOR_HEAP_PROBE_TIMEOUT_MS:2000}
+      warn-threshold: ${DWM_MONITOR_HEAP_WARN_THRESHOLD:0.75}
+      block-threshold: ${DWM_MONITOR_HEAP_BLOCK_THRESHOLD:0.90}
+      warn-duration-sec: ${DWM_MONITOR_HEAP_WARN_DURATION_SEC:300}
+  catalog:
+    metadata-cache-ttl-sec: ${DWM_CATALOG_METADATA_CACHE_TTL_SEC:60}
+    sample-default-limit: ${DWM_CATALOG_SAMPLE_DEFAULT_LIMIT:100}
+    sample-max-limit: ${DWM_CATALOG_SAMPLE_MAX_LIMIT:500}
+    query-timeout-sec: ${DWM_CATALOG_QUERY_TIMEOUT_SEC:5}

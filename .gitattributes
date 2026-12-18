@@ -1,0 +1,5 @@
+# 统一使用 LF 换行：cases 下的 CSV 会被挂载进 Linux 容器按行解析，
+# 若混入 CRLF 会把 \r 读进最后一列，导致结果比对失败。
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

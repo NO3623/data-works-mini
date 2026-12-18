@@ -1,0 +1,26 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: ${LOCAL_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:5432/dwm}
+    username: ${POSTGRES_USER:dwm}
+    password: ${POSTGRES_PASSWORD:}
+  flyway:
+    enabled: true
+    clean-disabled: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+dwm:
+  hive:
+    # 本机直连开发必须用 127.0.0.1；容器内才是 host.docker.internal。
+    jdbc-url: jdbc:hive2://127.0.0.1:10000/default
+  connections:
+    allowed-hosts: "host.docker.internal:10000,localhost:10000,127.0.0.1:10000"
+  crypto:
+    master-key: ${DWM_SECRETS_MASTER_KEY:}

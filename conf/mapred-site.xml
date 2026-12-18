@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+  <!-- 启用 Hadoop LocalJobRunner：MapReduce 在进程内执行，不需要 YARN -->
+  <property>
+    <name>mapreduce.framework.name</name>
+    <value>local</value>
+  </property>
+  <!-- 本地 MR 的中间目录，放到命名卷内确保 hive 用户可写 -->
+  <property>
+    <name>mapreduce.cluster.local.dir</name>
+    <value>/opt/hive/data/mapred</value>
+  </property>
+</configuration>

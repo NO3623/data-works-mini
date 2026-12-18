@@ -1,0 +1,50 @@
+services:
+  hive:
+    # 国内镜像源（dockerproxy.net 代理 Docker Hub 的 apache/hive:3.1.3）
+    # 若本机可直连 Docker Hub，可改回 apache/hive:3.1.3
+    image: dockerproxy.net/apache/hive:3.1.3
+    container_name: hive-minicluster
+    # 仅本地测试：以 root 运行，规避镜像默认非 root 用户 hive 在 /opt/hive/data 上的属主/权限问题
+    # （HIVE-27792），以及 Windows 绑定挂载的 uid 映射问题。生产/共享环境不要这样用。
+    user: "0:0"
+    # 镜像 entrypoint 每次都会执行 schematool -initSchema，命名卷里已有 Derby 元数据时会报
+    # "FUNCTION 'NUCLEUS_ASCII' already exists" 并退出。这里自动判断：
+    # 元数据已存在 -> IS_RESUME=true 跳过初始化；首次启动 -> 正常初始化。
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -d /opt/hive/data/metastore_db ]; then
+          export IS_RESUME=true
+        fi
+        exec /entrypoint.sh
+    environment:
+      SERVICE_NAME: hiveserver2
+      # entrypoint.sh 会把该目录下的文件软链到 /opt/hive/conf，覆盖镜像默认配置
+      HIVE_CUSTOM_CONF_DIR: /hive_custom_conf
+      # 不使用 Tez：镜像 entrypoint 会把 $TEZ_HOME/lib/* 放进 HADOOP_CLASSPATH，
+      # 而 /opt/tez/lib 内含 Hadoop 2.7.0 的 mapreduce jar，会覆盖 Hadoop 3.1.0，
+      # 导致 MR 本地模式报 NoClassDefFoundError: org/apache/hadoop/metrics/Updater。
+      # 指向不存在的目录即可让 Tez 的 jar 不进入 classpath。
+      TEZ_HOME: /opt/tez-off
+      # 需要更大堆内存时取消注释（JVM 以最后一个 -Xmx 为准）：
+      # SERVICE_OPTS: "-Xmx2G"
+    ports:
+      - "127.0.0.1:10000:10000"   # HiveServer2 JDBC (Thrift)
+      - "127.0.0.1:10002:10002"   # HiveServer2 Web UI
+    volumes:
+      - ./conf:/hive_custom_conf:ro
+      - ./src/test/resources/cases:/cases:ro
+      # 写目录用命名卷：镜像以非 root 用户 hive 运行，避免 Windows 绑定挂载的 uid 权限问题
+      - hive-data:/opt/hive/data
+      # 可选：自定义 UDF / SerDe 的 jar
+      # - ./jars:/hive_jars:ro
+    healthcheck:
+      test: ["CMD-SHELL", "beeline -u 'jdbc:hive2://localhost:10000/default' -e 'select 1' >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+
+volumes:
+  hive-data:

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+  <!-- 显式指定 MR 引擎（Hive 3.1.3 默认即 mr） -->
+  <property>
+    <name>hive.execution.engine</name>
+    <value>mr</value>
+  </property>
+
+  <!-- warehouse 必须是 hive 用户可写路径；默认 /user/hive/warehouse 在本地模式会报权限错误 -->
+  <property>
+    <name>hive.metastore.warehouse.dir</name>
+    <value>file:///opt/hive/data/warehouse</value>
+  </property>
+
+  <!-- MR 作业中间结果 scratch 目录，位于命名卷内 -->
+  <property>
+    <name>hive.exec.scratchdir</name>
+    <value>file:///opt/hive/data/scratch</value>
+  </property>
+
+  <!-- 内嵌 Derby 元数据库放在命名卷内，容器重建后仍可保留元数据 -->
+  <property>
+    <name>javax.jdo.option.ConnectionURL</name>
+    <value>jdbc:derby:;databaseName=/opt/hive/data/metastore_db;create=true</value>
+  </property>
+
+  <!-- 单用户本地测试：以运行 HiveServer2 的用户执行查询 -->
+  <property>
+    <name>hive.server2.enable.doAs</name>
+    <value>false</value>
+  </property>
+
+  <!-- 显式监听所有网卡，保证 Docker 端口映射可访问 -->
+  <property>
+    <name>hive.server2.thrift.bind.host</name>
+    <value>0.0.0.0</value>
+  </property>
+
+  <!-- 固定 Thrift 端口 -->
+  <property>
+    <name>hive.server2.thrift.port</name>
+    <value>10000</value>
+  </property>
+
+  <!-- 可选：需要动态分区时取消注释
+  <property>
+    <name>hive.exec.dynamic.partition</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>hive.exec.dynamic.partition.mode</name>
+    <value>nonstrict</value>
+  </property>
+  -->
+</configuration>

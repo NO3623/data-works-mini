@@ -1,0 +1,8 @@
+{
+  "columns": [
+    {"name": "user_id", "type": "STRING"},
+    {"name": "total_amount", "type": "DECIMAL(22,2)"}
+  ],
+  "ordered": false,
+  "floatingPointTolerance": 0.000001
+}

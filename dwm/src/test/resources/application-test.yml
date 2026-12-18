@@ -1,0 +1,27 @@
+DWM_BOOTSTRAP_ADMIN_PASSWORD: Bootstrap@123
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:dwm-${random.uuid};MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:test-schema.sql
+
+dwm:
+  scheduler:
+    enabled: false
+  hive:
+    driver-jar-path: target/hive-driver/parser-not-installed.jar
+  crypto:
+    master-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  auth:
+    register-enabled: true
+    sso-enabled: false
+    local-login-enabled: true
+    login-max-failures: 0
