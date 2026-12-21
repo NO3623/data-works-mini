@@ -128,7 +128,7 @@ async function submit(): Promise<void> {
 async function softDelete(item: Repository): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      `确认软删除代码库「${item.name}」？软删除仅标记删除时间，30 天内可由开发者通过恢复接口按代码库 ID 恢复；非空代码库会拒绝软删除。`,
+      `确认软删除代码库「${item.name}」？软删除仅标记删除时间，30 天内可由开发人员通过恢复接口按代码库 ID 恢复；非空代码库会拒绝软删除。`,
       '软删除代码库',
       { confirmButtonText: '确认软删除', cancelButtonText: '取消', type: 'warning' },
     )

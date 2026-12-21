@@ -73,9 +73,9 @@ public class CatalogController {
         return ApiResponse.ok(metadataQueryService.showCreateTable(teamId, connectionId, database, table));
     }
 
-    /** 采样提交需要 DEVELOPER（与手动执行提交一致）；实际执行复用共享队列。 */
+    /** 采样提交需要 TESTER（与手动执行提交一致）；实际执行复用共享队列。 */
     @PostMapping("/databases/{database}/tables/{table}/sample")
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CatalogViews.SampleView> sample(
             Authentication authentication,

@@ -4,6 +4,7 @@
 **工作流**：工作流 2 - 系统设计
 **参与成员**：Archi（架构师）、Rex（SRE 工程师）、Tessa（测试专家）、Docu（技术文档师）
 **版本**：v2（取代同日 v1）。v1 中的 cron 调度、全局三角色（ADMIN/DEVELOPER/VIEWER）、执行并发恒为 1、Spring Session JDBC、登录失败锁定字段、`/schedules*` 接口均已作废，以本版为准。
+**修订（2026-12-21）**：团队角色由 `OWNER/DEVELOPER/VIEWER` 调整为 `ADMIN`（管理员）/ `DEVELOPER`（开发人员）/ `TESTER`（测试人员）/ `VIEWER`（只读人员），权限矩阵见 §2.3；添加团队成员改为按用户昵称匹配；团队仅有一名管理员时不可将其降级或移除（409 `LAST_TEAM_ADMIN`）。既有 `OWNER` 数据由迁移 `V7__team_roles.sql` 转为 `ADMIN`。
 **事实基线**：工作区 `g:\opencode\mini-cluster` 的 Hive 3.1.3 minicluster 已实际跑通（单容器 `hive-minicluster`、HiveServer2 127.0.0.1:10000、内嵌 Derby、MapReduce 本地模式、黄金数据集 JDBC 测试 9 项通过）。
 
 **本版依据的需求变更（用户原话）**
@@ -42,7 +43,7 @@
 | 1 | 项目直接挂用户，`project_member` 管成员 | 新增 `team` / `team_member`，项目属于团队；删除 `project_member` |
 | 2 | 脚本属于项目 | 新增代码库 `repository`，脚本、元数据快照、数据样例、DAG 都属于代码库 |
 | 3 | `datasource` 全局一条 | `cluster_connection` 属于团队、可有多条，凭据按团队派生密钥加密 |
-| 4 | 全局角色 ADMIN/DEVELOPER/VIEWER | 全局只留 ADMIN/USER，细粒度权限由团队角色 OWNER/DEVELOPER/VIEWER 承担 |
+| 4 | 全局角色 ADMIN/DEVELOPER/VIEWER | 全局只留 ADMIN/USER，细粒度权限由团队角色 ADMIN（管理员）/ DEVELOPER（开发人员）/ TESTER（测试人员）/ VIEWER（只读人员）承担（2026-12-21 修订，原 `OWNER/DEVELOPER/VIEWER` 已作废） |
 | 5 | Spring Session JDBC | 普通 HttpOnly Session + `IdentityProvider` 抽象；新增注册开关 |
 | 6 | 执行严格串行（并发 1） | 并发 3（有条件），写并发恒为 1，新增锁表与并发配置 |
 | 7 | cron 调度（`schedule` / `schedule_instance`） | 移除，替换为 DAG（5 张表） |
@@ -60,7 +61,7 @@
 | 模块 | 核心能力 | 分期 |
 |---|---|---|
 | M1 用户与认证（简化） | 自助注册（开关默认开）、登录/退出/改密、BCrypt、普通 HttpOnly Session、全局角色 ADMIN/USER；`IdentityProvider` 抽象为内网 SSO 预留；管理员建号、禁用用户、审计 | MVP；SSO 实际对接后续 |
-| M2 团队与集群连接（新增） | 团队创建与成员管理、团队角色 OWNER/DEVELOPER/VIEWER；用户可属多个团队；团队登记集群连接（可多条），凭据“成员可用、不可见”，AES-256-GCM 加密 | MVP |
+| M2 团队与集群连接（新增） | 团队创建与成员管理、团队角色 ADMIN/DEVELOPER/TESTER/VIEWER（管理员/开发人员/测试人员/只读人员）；按用户昵称添加成员，唯一管理员不可降级或移除；用户可属多个团队；团队登记集群连接（可多条），凭据“成员可用、不可见”，AES-256-GCM 加密 | MVP |
 | M3 项目 / 需求 / 设计文档 | 项目隶属团队；需求、Markdown 设计文档与版本/回滚沿用 v1 | MVP（附件、全文检索二期） |
 | M4 代码库与 HQL 代码管理（调整） | 项目下可建多个代码库；HQL 脚本、元数据快照、数据样例、DAG 定义归属代码库；脚本版本化/diff/回滚、在线编辑器 | MVP |
 | M5 HQL 执行 | 手动执行、持久化队列（并发 1–3 可配，写并发恒为 1）、读写分类与锁、结果预览、历史看板、取消、瞬时故障自动重试 | MVP |
@@ -119,7 +120,7 @@
 |---|---|---|---|
 | 用户 | `sys_user` | id, username(UQ), password_hash, display_name, enabled, global_role(ADMIN/USER), auth_source(LOCAL/SSO) | 无登录失败锁定字段 |
 | 团队 | `team` | id, code(UQ, `^[a-z][a-z0-9_]{1,20}$`), name, description, created_by | code 同时作为库名前缀，创建后不可修改 |
-| 团队 | `team_member` | team_id, user_id, team_role(OWNER/DEVELOPER/VIEWER), UQ(team_id, user_id) | 用户可属多个团队 |
+| 团队 | `team_member` | team_id, user_id, team_role(ADMIN/DEVELOPER/TESTER/VIEWER), UQ(team_id, user_id) | 用户可属多个团队 |
 | 连接 | `cluster_connection` | id, team_id, name, jdbc_url, cluster_ref, username, password_enc, key_version, extra_params, enabled, max_concurrency, created_by | 属团队、可多条；`cluster_ref` 为从 URL 提取的 host:port，用作锁命名空间 |
 | 项目 | `project` | id, team_id, code, name, description, owner_id, UQ(team_id, code) | 删除 `project_member` |
 | 项目 | `requirement` / `design_doc` / `design_doc_version` | 同 v1 | 仍属于项目 |
@@ -142,25 +143,28 @@
 
 ### 2.3 权限矩阵
 
-鉴权依据是全局角色加上用户在目标团队中的团队角色。非成员访问团队资源统一返回 404；是成员但角色不足返回 403。平台 ADMIN 在任意团队内视同拥有全部团队角色。
+鉴权依据是全局角色加上用户在目标团队中的团队角色。团队角色由低到高为 `VIEWER`（只读人员，rank 1）< `TESTER`（测试人员，rank 2）< `DEVELOPER`（开发人员，rank 3）< `ADMIN`（管理员，rank 4）；创建团队者自动成为该团队的 `ADMIN`。非成员访问团队资源统一返回 404；是成员但角色不足返回 403。平台 ADMIN 在任意团队内视同拥有全部团队角色。
 
-| 操作 | 非成员 | VIEWER | DEVELOPER | OWNER | 平台 ADMIN |
-|---|---|---|---|---|---|
-| 查看团队、项目、代码库、脚本、DAG 定义 | 404 | ✓ | ✓ | ✓ | ✓ |
-| 新建 / 编辑项目、代码库 | 404 | 403 | 403 | ✓ | ✓ |
-| 编辑脚本、保存版本、定义 DAG | 404 | 403 | ✓ | ✓ | ✓ |
-| 浏览元数据、执行 SELECT / 采样 | 404 | ✓ | ✓ | ✓ | ✓ |
-| 执行写操作（DDL / DML） | 404 | 403 | ✓ | ✓ | ✓ |
-| 触发 DAG、取消、重跑 | 404 | 403 | ✓ | ✓ | ✓ |
-| 查看连接信息（脱敏） | 404 | ✓ | ✓ | ✓ | ✓ |
-| 新增 / 修改 / 删除连接 | 404 | 403 | 403 | ✓ | ✓ |
-| 成员增删、角色调整 | 404 | 403 | 403 | ✓ | ✓ |
-| 删除团队 | 404 | 403 | 403 | ✓ | ✓ |
-| 全局用户管理、系统设置 | 403 | 403 | 403 | 403 | ✓ |
+| 操作 | 非成员 | VIEWER | TESTER | DEVELOPER | ADMIN | 平台 ADMIN |
+|---|---|---|---|---|---|---|
+| 查看团队、项目、代码库、脚本、DAG 定义、执行历史 | 404 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 浏览元数据与 catalog、查看脱敏连接信息、连接测试 | 404 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 提交 / 取消 HQL 执行、catalog 采样 | 404 | 403 | ✓ | ✓ | ✓ | ✓ |
+| 触发 DAG 运行、取消、重跑、节点 retry / skip / cancel | 404 | 403 | ✓ | ✓ | ✓ | ✓ |
+| 新建 / 编辑项目、需求、设计文档、代码库 | 404 | 403 | 403 | ✓ | ✓ | ✓ |
+| 编辑脚本、保存版本、定义 DAG、维护表元数据 / 样例 | 404 | 403 | 403 | ✓ | ✓ | ✓ |
+| 运维动作（仅留痕） | 404 | 403 | 403 | ✓ | ✓ | ✓ |
+| 新增 / 修改 / 删除连接 | 404 | 403 | 403 | 403 | ✓ | ✓ |
+| 成员增删、角色调整、团队设置、暂停团队 | 404 | 403 | 403 | 403 | ✓ | ✓ |
+| 代码库强制删除 | 404 | 403 | 403 | 403 | ✓ | ✓ |
+| 删除团队 | 404 | 403 | 403 | 403 | ✓ | ✓ |
+| 全局用户管理、系统设置 | 403 | 403 | 403 | 403 | 403 | ✓ |
 
 要点：
 
 - 服务端不设默认团队；资源端点必须经资源 id 反查团队并校验成员关系。无团队上下文的列表（如执行历史）按用户所属团队的并集过滤。
+- 添加成员按用户昵称匹配：`POST /teams/{teamId}/members` 请求体 `{ nickname, teamRole }`，以 `sys_user.display_name` 为准（忽略首尾空白与大小写）；未设置昵称的历史用户回退按用户名（不区分大小写）匹配。昵称为空 400；未找到返回 404 `NOT_FOUND`（“未找到昵称为「X」的用户”）；存在多个同名昵称返回 400；用户已停用或已是成员返回 400；非法角色值返回 400。成员列表返回 `userId`、`username`、`nickname`、`teamRole`。
+- 唯一管理员保护：团队至少保留一名 `ADMIN`。团队仅有一名管理员时，将其改为其他角色或将其移除均返回 409 `LAST_TEAM_ADMIN`（“团队至少需要保留一名管理员”），需先添加另一名管理员后再调整；成员增删改在事务内对团队行 `SELECT ... FOR UPDATE` 加锁，避免并发绕过。
 - 平台 ADMIN 可跨团队建项目，走 `POST /teams/{teamId}/projects`，连接必须属于该团队，并写审计。
 - `DROP DATABASE ... CASCADE` 另需平台 ADMIN 并显式确认。
 - 连接凭据“成员可用、不可见”：接口不返回密码明文或密文，只返回 `username`、去除敏感参数的 `jdbcUrl`、`passwordSet: true`。
@@ -171,15 +175,15 @@
 |---|---|
 | auth | `POST /auth/register`（注册开关开启时）、`POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`PUT /auth/password` |
 | users | `GET/POST /users`（ADMIN）、`PUT /users/{id}`、`PUT /users/{id}/enabled`、`POST /users/{id}/reset-password` |
-| teams | `GET /teams`、`POST /teams`（登录用户可建，建者自动为 OWNER）、`GET/PUT/DELETE /teams/{id}`、`GET/POST /teams/{id}/members`、`PUT/DELETE /teams/{id}/members/{userId}` |
-| connections | `GET /teams/{id}/connections`（VIEWER+）、`POST /teams/{id}/connections`、`GET/PUT/DELETE /teams/{id}/connections/{cid}`、`POST .../{cid}/test`、`POST .../{cid}/reencrypt`（除查询外均需 OWNER） |
+| teams | `GET /teams`、`POST /teams`（登录用户可建，建者自动为 ADMIN）、`GET/PUT/DELETE /teams/{id}`、`GET/POST /teams/{id}/members`（POST 请求体 `{nickname, teamRole}`，按用户昵称添加；唯一管理员不可降级/移除）、`PATCH /teams/{id}/members/{userId}/role`、`DELETE /teams/{id}/members/{userId}`（成员管理需 ADMIN） |
+| connections | `GET /teams/{id}/connections`（VIEWER+）、`POST /teams/{id}/connections`、`GET/PUT/DELETE /teams/{id}/connections/{cid}`、`POST .../{cid}/test`（VIEWER+）、`POST .../{cid}/reencrypt`（除查询/测试外均需 ADMIN） |
 | projects | `GET/POST /teams/{id}/projects`、`GET/PUT/DELETE /projects/{id}`；需求 CRUD、文档 CRUD、`POST /docs/{id}/versions`、`POST /docs/{id}/rollback/{v}` 沿用 v1 |
-| repositories | `GET/POST /projects/{id}/repositories`、`GET/PUT/DELETE /repositories/{id}?force=`、`POST /repositories/{id}/restore`、`POST /repositories/{id}/copy` |
+| repositories | `GET/POST /projects/{id}/repositories`、`GET/PUT/DELETE /repositories/{id}?force=`（强制删除需 ADMIN）、`POST /repositories/{id}/restore`、`POST /repositories/{id}/copy`（写操作需 DEVELOPER+） |
 | scripts | `GET/POST /repositories/{id}/scripts`，其余脚本与版本端点同 v1 |
 | metadata / sample | `GET /repositories/{id}/tables`、`POST /repositories/{id}/metadata/refresh`、`GET /repositories/{id}/tables/{db}/{table}/meta`、`GET/POST /repositories/{id}/samples`、`GET /repositories/{id}/samples/{sid}` |
-| execution | `POST /repositories/{id}/executions`（写操作需 DEVELOPER）、`GET /executions`、`GET /executions/{id}`、`GET /executions/{id}/result`、`POST /executions/{id}/cancel` |
-| dags | `GET/POST /repositories/{id}/dags`、`GET/PUT/DELETE /dags/{id}`、`POST /dags/{id}/validate`、`GET /dags/{id}/graph`、`POST /dags/{id}/runs` |
-| dag-runs | `GET /dag-runs`、`GET /dag-runs/{id}`、`GET /dag-runs/{id}/nodes`、`GET /dag-runs/{id}/graph`、`POST /dag-runs/{id}/cancel`、`POST /dag-runs/{id}/rerun`、`POST /dag-runs/{id}/nodes/{nodeId}/cancel`、`.../retry`、`.../skip` |
+| execution | `POST /repositories/{id}/executions`（提交 / 取消需 TESTER+；查询 VIEWER+）、`GET /executions`、`GET /executions/{id}`、`GET /executions/{id}/result`、`POST /executions/{id}/cancel` |
+| dags | `GET/POST /repositories/{id}/dags`、`GET/PUT/DELETE /dags/{id}`、`POST /dags/{id}/validate`、`GET /dags/{id}/graph`、`POST /dags/{id}/runs`（写定义需 DEVELOPER+，查询 VIEWER+） |
+| dag-runs | `GET /dag-runs`、`GET /dag-runs/{id}`、`GET /dag-runs/{id}/nodes`、`GET /dag-runs/{id}/graph`、`POST /dag-runs/{id}/cancel`、`POST /dag-runs/{id}/rerun`、`POST /dag-runs/{id}/nodes/{nodeId}/cancel`、`.../retry`、`.../skip`（触发 / 重跑 / 取消 / 节点操作需 TESTER+，查询 VIEWER+） |
 | monitor / admin | `GET /monitor/probe/latest`、`GET /monitor/cluster-info`、`GET /monitor/stats`、`GET /monitor/queue`、`GET/PUT /admin/settings/execution`（ADMIN，写审计）、`PUT /admin/teams/{id}/execution-policy`、`POST /ops/actions/{action}/ack`（仅留痕） |
 
 v1 的 `/schedules*` 端点全部删除。
@@ -375,7 +379,7 @@ PAUSED 状态下可以对失败节点执行 `retry`（尝试次数加 1，下游
 **代码库规则**
 
 - 同一项目可建多个代码库。代码库是通用容器，内容类型为 HQL 脚本、元数据快照、数据样例、DAG 定义。
-- 删除非空代码库默认禁止（409，并列出脚本数、样例数、DAG 数）；`force=true` 需 OWNER，只删除平台内的记录，不删除 Hive 侧任何表或数据；软删除保留 30 天，可恢复。
+- 删除非空代码库默认禁止（409，并列出脚本数、样例数、DAG 数）；`force=true` 需 ADMIN，只删除平台内的记录，不删除 Hive 侧任何表或数据；软删除保留 30 天，可恢复。
 - 不支持跨项目、跨团队移动，只支持“复制到新代码库”：复制脚本（当前版本作为新库的版本 1）、DAG 定义、元数据快照；数据样例不复制，需在新库重新生成；连接必须重新绑定目标团队的连接。
 
 **合并裁决（主理人）**
@@ -537,6 +541,7 @@ Hive 集成测试只需要 1 个独立的 `hive-it` 容器（127.0.0.1:10001，�
 | 编号 | 场景 | 断言要点 |
 |---|---|---|
 | T-01 ~ T-10 | 多团队归属下的 8 类资源访问、角色不足、列表过滤、伪造 teamId、被移出团队、跨团队建项目、连接创建者退出、团队删除 | 非成员 404 且响应不含资源字段；成员角色不足 403；被移出后立即失去访问；连接是团队资产 |
+| T-11 ~ T-14（新增） | 按用户昵称添加成员（昵称匹配、用户名回退、重名昵称、未知昵称、非法角色）、唯一管理员降级与移除、TESTER / VIEWER 权限边界 | 昵称匹配忽略首尾空白与大小写，未设昵称回退用户名；重名 400、未知 404 `NOT_FOUND`；仅一名 ADMIN 时降级或移除返回 409 `LAST_TEAM_ADMIN`，添加第二管理员后可调整；TESTER 可提交执行 / 采样 / DAG 运行但不可编辑资产，VIEWER 只读 |
 | T-20 ~ T-25 | 连接接口响应、敏感 URL 参数、更新不传密码、连接测试失败、数据库密码列、审计日志 | 响应中没有密码类字段；日志与审计不含密码；库中不是明文 |
 | T-30 ~ T-37（新增） | 团队库前缀校验：直接引用、CTE 别名、子查询、UNION、`INSERT INTO ... SELECT` 两侧、多语句、`USE`、误拦样本、解析失败、无前缀库 | 引用其他团队前缀的库或解析失败时拒绝，并记 `CROSS_TEAM_ACCESS_DENIED`；多语句中一条越界则整条任务不执行；别名、字面量、注释不误拦 |
 | T-50 ~ T-55（新增） | 连接安全：URL 协议、主机端口白名单、`clusterRef` 提取、按团队派生密钥、重启后解密、主密钥缺失 | 不合规的 URL 返回 400；同一密码在不同团队的密文不同；主密钥缺失或格式不对时启动失败 |
@@ -640,7 +645,7 @@ jdbcUrl 内嵌账号密码时返回 400（已定）；首个管理员初始密�
 | 3 | 🟠高 | 并发 3 下 HS2 内存与 CPU 余量不足（本地 MR 在 HS2 进程内运行、堆 1G、无容器上限）。实测 3 并发只读可跑，但堆已提交内存触顶、每条查询慢 1.6–2.1 倍 | HS2 OOM 或长时间 Full GC，全平台不可用 | 前置条件 P1–P9；堆压力高于 0.9 停止派发；一键降级；压测不过回退到 1 | Rex、Archi |
 | 4 | 🟠高 | 单条 HQL 卡死：并发 3 下占 1/3 槽位，并可能持有写锁或表锁 | 其他团队全部阻塞 | 超时 + 取消 + 30 秒强制断连；动态降并发；锁超时释放；按团队限流 | Rex、Archi、Tessa |
 | 5 | 🟠高 | Hive 容器 `restart=no`，宿主机或 Docker 重启后不自动拉起 | 全部团队的执行与 DAG 失败 | `restart: unless-stopped`（待批准）+ 探活提示 | Rex |
-| 6 | 🟠高（SRE 评级为中高） | 团队自填 JDBC URL 导致 SSRF 或连到非受控集群 | 内网探测、数据外送 | 只允许 `jdbc:hive2://`；主机端口白名单；仅 OWNER 可操作；审计 | Rex、Archi |
+| 6 | 🟠高（SRE 评级为中高） | 团队自填 JDBC URL 导致 SSRF 或连到非受控集群 | 内网探测、数据外送 | 只允许 `jdbc:hive2://`；主机端口白名单；仅 ADMIN 可操作；审计 | Rex、Archi |
 | 7 | 🟡中 | 平台或 HS2 重启造成任务与 DAG 状态不一致 | 重复执行或孤儿执行 | 先落库再派发；重启对账置 INTERRUPTED，不自动续跑；唯一约束防重复 | Archi、Rex |
 | 8 | 🟡中 | DAG 部分失败后盲目重跑造成重复写入 | 数据重复 | 节点 SQL 幂等（优先 INSERT OVERWRITE）；默认只重跑失败节点及下游；取消后提示可能部分写入 | Rex、Archi |
 | 9 | 🟡中 | 安全暴露（无 Kerberos/Ranger，误绑 0.0.0.0） | 局域网暴露或越权 | 仅绑定 127.0.0.1；角色 + SQL 解析分类 + 审计；不挂 docker.sock | Archi、Rex |
@@ -656,7 +661,7 @@ jdbcUrl 内嵌账号密码时返回 400（已定）；首个管理员初始密�
 | 19 | 🟢低 | Windows 路径 / 权限 / CRLF | 本地运行失败 | 附件 UUID 命名；SQL 统一 LF；路径用正斜杠 | Archi、Tessa |
 | 20 | 🟢低 | 时区不一致（容器 UTC、宿主 Asia/Shanghai） | 展示错误 | 容器、JVM、PostgreSQL 时区统一 | Tessa、Rex |
 | 21 | 🟢低 | PARTIAL_SUCCESS 被当成成功 | 误判数据已就绪 | 单独统计并在界面区分 | Archi、Tessa |
-| 22 | 🟢低 | 代码库强制删除误删 | 平台记录丢失 | 默认禁止；仅 OWNER 可强制；只删平台记录；软删除可恢复 | Archi |
+| 22 | 🟢低 | 代码库强制删除误删 | 平台记录丢失 | 默认禁止；仅 ADMIN 可强制；只删平台记录；软删除可恢复 | Archi |
 
 **关键权衡**
 

@@ -2,9 +2,9 @@
 
 dwm 是现有 Hive minicluster（`g:/opencode/mini-cluster`）的外围配置平台（“短尾猫”）：提供用户与团队、集群连接与凭据、项目/需求/设计文档、代码库与 HQL 脚本、HQL 执行队列与锁、执行前依赖 DAG、集群数据查询（catalog）、监控与运维留痕。
 
-> **当前状态（阶段 1–8 已实现）**：M1–M8 的 MVP 后端能力（Spring Boot 3.2.5 / JDK 17）与 Vue 3 前端已落地；`mvn -B test` 当前 27 个测试类、130 项测试通过（H2 内存库，PostgreSQL 模式）。**不实现 cron 定时调度**（无相关表、无 `/schedules*` 接口、无 cron 字段），只做执行前依赖 DAG。
+> **当前状态（阶段 1–8 已实现）**：M1–M8 的 MVP 后端能力（Spring Boot 3.2.5 / JDK 17）与 Vue 3 前端已落地；`mvn -B test` 当前 28 个测试类、137 项测试通过（H2 内存库，PostgreSQL 模式）。**不实现 cron 定时调度**（无相关表、无 `/schedules*` 接口、无 cron 字段），只做执行前依赖 DAG。
 >
-> 真实环境验证已补齐（2026-12-21）：真实 PostgreSQL 16 上 Flyway `V1/V2/V4/V5/V6` 全部成功；dwm compose 栈（postgres/server/web）冒烟通过；真实 Hive 3.1.3 上的执行/DAG/catalog/探活/HS2 堆探针（JMX 10002 实测 used/max 与平台返回一致）/运维留痕验证通过；Playwright 浏览器 E2E 位于 `web/e2e/`（15/15 通过）。验证中发现并修复了 6 个仅在真实 PG/Hive/Java 17 路径暴露的缺陷（JDBC JSONB、驱动加载器、事务与审计等）。
+> 真实环境验证已补齐（2026-12-21）：真实 PostgreSQL 16 上 Flyway `V1/V2/V4/V5/V6/V7` 全部成功；dwm compose 栈（postgres/server/web）冒烟通过；真实 Hive 3.1.3 上的执行/DAG/catalog/探活/HS2 堆探针（JMX 10002 实测 used/max 与平台返回一致）/运维留痕验证通过；Playwright 浏览器 E2E 位于 `web/e2e/`（16/16 通过）。验证中发现并修复了 6 个仅在真实 PG/Hive/Java 17 路径暴露的缺陷（JDBC JSONB、驱动加载器、事务与审计等）。团队角色已改为 管理员 `ADMIN` / 开发人员 `DEVELOPER` / 测试人员 `TESTER` / 只读人员 `VIEWER`，添加成员改为按用户昵称匹配，且唯一管理员不可降级或移除（`V7__team_roles.sql` 已将既有 `OWNER` 迁移为 `ADMIN`）。
 >
 > 仍未闭环的事项见 [§10 已知局限、待复核项与未批准改动](#10-已知局限待复核项与未批准改动)（例如：Docker Desktop 内存已由用户调整为 4 CPU / 7.76 GiB，但 2026-12-21 的 30 分钟并发 3 压测未通过——Hive 容器两次触及 3 GiB 内存上限并重启，执行并发已恢复为出厂 1，详见 `../deliverables/engineering-assurance/load-test-dwm-2026-12-21.md`；浏览器 E2E 有 3 项 Low 级文案/错误码待改进、SSO 仅扩展点）。
 
@@ -31,7 +31,7 @@ dwm 是现有 Hive minicluster（`g:/opencode/mini-cluster`）的外围配置平
 - **隔离方式**：团队隔离为**逻辑隔离**（团队库前缀 `{team.code}_` + SQL 解析 fail-closed），不是安全边界；强隔离需后续按团队拆分 HS2 与 warehouse。
 - **本期已实现**（M1–M8 MVP）：
   - 认证与用户（本地注册开关、HttpOnly Session + CSRF、首个管理员与首次强制改密、全局角色 ADMIN/USER、IdentityProvider 扩展点与 SSO 规则）；
-  - 团队、成员与角色（OWNER/DEVELOPER/VIEWER）、团队暂停；
+  - 团队、成员与角色（管理员 `ADMIN` / 开发人员 `DEVELOPER` / 测试人员 `TESTER` / 只读人员 `VIEWER`；添加成员按用户昵称匹配、唯一管理员不可降级或移除）、团队暂停；
   - 集群连接与凭据（jdbc:hive2 白名单、AES-256-GCM、密钥版本与全量重加密）；
   - 项目、需求、设计文档（版本/回滚）；代码库（软删除/恢复/复制）与 HQL 脚本（版本/diff/回滚）；
   - HQL 执行（READ/WRITE 分类、解析 fail-closed、PostgreSQL 表锁 + 心跳、四层配额队列、重试、取消/超时、结果上限）；
@@ -137,9 +137,17 @@ dwm/
 
 ### 4.2 团队与权限（M2）
 
-- 团队角色：`OWNER` / `DEVELOPER` / `VIEWER`；`TeamRoleResolver` 每次请求从 PostgreSQL 解析，按用户缓存 60 秒（`dwm.auth.team-role-cache-ttl-sec`），成员/角色变更主动失效。
+- 团队角色（由低到高）：`VIEWER`（只读人员，rank 1）< `TESTER`（测试人员，rank 2）< `DEVELOPER`（开发人员，rank 3）< `ADMIN`（管理员，rank 4）；`TeamRoleResolver` 每次请求从 PostgreSQL 解析，按用户缓存 60 秒（`dwm.auth.team-role-cache-ttl-sec`），成员/角色变更主动失效。创建团队者自动成为该团队的 `ADMIN`。
+- 权限矩阵：
+  - `VIEWER`：只读查询全部团队资源；
+  - `TESTER`：只读 + 提交/取消 HQL 执行、catalog 采样、触发/重跑/取消 DAG 运行与节点操作（retry/skip/cancel）；
+  - `DEVELOPER`：以上 + 创建/编辑项目、需求、设计文档、代码库、HQL 脚本、表元数据/样例、DAG 定义、运维动作；
+  - `ADMIN`：以上 + 修改/删除团队、团队暂停、成员管理、连接管理、代码库强制删除。
+  - 平台全局 `ADMIN` 在任意团队视同 `ADMIN`（全角色）。
+- 成员添加：`POST /teams/{teamId}/members` 请求体 `{ "nickname": "张三", "teamRole": "TESTER" }`，按已注册用户的**昵称**（`sys_user.display_name`，忽略首尾空白与大小写）匹配；未设置昵称的历史用户回退按用户名（不区分大小写）匹配。昵称为空 400；未找到 404 `NOT_FOUND`（“未找到昵称为「X」的用户”）；存在多个同名昵称 400；用户已停用或已是成员 400；非法角色值 400。成员列表返回 `userId`、`username`、`nickname`、`teamRole`。
+- 唯一管理员保护：团队至少保留一名 `ADMIN`。当团队只有一个管理员时，将其改为其他角色返回 409 `LAST_TEAM_ADMIN`，移除该管理员同样返回 409 `LAST_TEAM_ADMIN`；成员增删改在事务内对团队行 `SELECT ... FOR UPDATE` 加锁避免并发绕过。需先添加另一名管理员后再调整。
 - 鉴权口径：非成员访问团队资源统一 **404 `TEAM_RESOURCE_NOT_FOUND`**（响应不含资源字段）；成员角色不足 **403 `TEAM_ROLE_INSUFFICIENT`**；平台 `ADMIN` 视同全角色。
-- 团队暂停：`PATCH /teams/{teamId}/pause`（OWNER）；暂停只停止该团队排队任务的派发（`wait_reason=TEAM_PAUSED`），不终止运行中任务。
+- 团队暂停：`PATCH /teams/{teamId}/pause`（ADMIN）；暂停只停止该团队排队任务的派发（`wait_reason=TEAM_PAUSED`），不终止运行中任务。
 
 ### 4.3 集群连接与凭据（M3）
 
@@ -159,7 +167,7 @@ dwm/
 
 ### 4.5 代码库与 HQL 脚本（M4–M5）
 
-- 代码库：创建/查询/更新/软删除（`deleted_at`）；非空删除返回 409 `RESOURCE_NOT_EMPTY`；强制删除 `DELETE .../force`（OWNER，只删平台记录）；恢复 `POST .../restore`。
+- 代码库：创建/查询/更新/软删除（`deleted_at`）；非空删除返回 409 `RESOURCE_NOT_EMPTY`；强制删除 `DELETE .../force`（ADMIN，只删平台记录）；恢复 `POST .../restore`。
 - 复制：`POST .../copy`（仅同团队内目标项目，跨团队返回 403 `CROSS_TEAM_COPY_DENIED`）；复制脚本（含版本）、表元数据与 DAG 定义；目标代码库 `defaultConnectionId` 置空需重新绑定连接；不复制执行样例与执行历史。
 - HQL 脚本：创建/查询/更新；版本 `POST .../versions`、`GET .../versions/{versionNo}`；`GET .../diff` 版本差异；`POST .../rollback` 回滚；**当前没有脚本删除接口**（见 §10）。
 - 表元数据 `repo_table_meta` 与样例 `repo_sample`：保存/列表接口已提供；`/{id}/refresh` 目前为**占位**（返回 `supported=false`，未实现真实刷新，见 §10）。
@@ -250,6 +258,7 @@ dwm/
 | 409 | `RESOURCE_NOT_EMPTY` / `REPOSITORY_NOT_EMPTY` | 删除非空资源/代码库 |
 | 409 | `USERNAME_TAKEN` | 用户名已存在 |
 | 409 | `LAST_LOCAL_ADMIN` | 禁用或降级最后一个本地管理员 |
+| 409 | `LAST_TEAM_ADMIN` | 将团队唯一的管理员改为其他角色或将其移除 |
 | 410 | `REPOSITORY_DELETED` | 代码库已软删除 |
 | 429 | `QUEUE_FULL` | 集群队列 50 / 团队队列 10 已满，响应带当前深度 |
 | 429 | `RATE_LIMITED` | 登录失败频率超限 |
@@ -264,19 +273,19 @@ dwm/
 |---|---|---|
 | 认证 `auth` | `POST /auth/register`(201，公开)、`POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`POST /auth/password`、`GET /auth/csrf`（公开） | 公开 / 登录用户 |
 | 用户 `users` | `GET/POST /users`、`GET /users/{id}`、`PATCH /users/{id}/enabled`、`PATCH /users/{id}/role` | 全局 `ADMIN` |
-| 团队 `teams` | `POST/GET /teams`；`GET/PUT /teams/{teamId}`；`PATCH /teams/{teamId}/pause`；`DELETE /teams/{teamId}`；`/teams/{teamId}/members`（GET/POST、DELETE `/{userId}`、PATCH `/{userId}/role`） | 查询 `VIEWER`；管理 `OWNER` |
-| 连接 `connections` | `GET/POST /teams/{teamId}/connections`；`GET/PUT/DELETE .../{connectionId}`；`POST .../{connectionId}/test` | 查询/测试 `VIEWER`；增改删 `OWNER` |
+| 团队 `teams` | `POST/GET /teams`；`GET/PUT /teams/{teamId}`；`PATCH /teams/{teamId}/pause`；`DELETE /teams/{teamId}`；`/teams/{teamId}/members`（GET/POST，POST 请求体 `{nickname, teamRole}` 按用户昵称添加、DELETE `/{userId}`、PATCH `/{userId}/role`；唯一管理员不可降级/移除） | 查询 `VIEWER`；管理 `ADMIN` |
+| 连接 `connections` | `GET/POST /teams/{teamId}/connections`；`GET/PUT/DELETE .../{connectionId}`；`POST .../{connectionId}/test` | 查询/测试 `VIEWER`；增改删 `ADMIN` |
 | 密钥管理 `admin` | `GET /admin/crypto/status`、`POST /admin/crypto/reencrypt` | 全局 `ADMIN` |
 | 项目 | `/teams/{teamId}/projects`、`/teams/{teamId}/projects/{projectId}` | 查询 `VIEWER`；写 `DEVELOPER` |
 | 需求 | `/teams/{teamId}/projects/{projectId}/requirements`、`.../{requirementId}` | 查询 `VIEWER`；写 `DEVELOPER` |
 | 设计文档 | `/teams/{teamId}/projects/{projectId}/design-docs`、`/{docId}`、`/{docId}/versions`、`/{docId}/versions/{versionNo}`、`/{docId}/rollback` | 查询 `VIEWER`；写 `DEVELOPER` |
-| 代码库 | `/teams/{teamId}/projects/{projectId}/repositories`、`/{repositoryId}`、`/{repositoryId}/force`（`OWNER`）、`/restore`、`/copy` | 查询 `VIEWER`；写 `DEVELOPER` |
+| 代码库 | `/teams/{teamId}/projects/{projectId}/repositories`、`/{repositoryId}`、`/{repositoryId}/force`（`ADMIN`）、`/restore`、`/copy` | 查询 `VIEWER`；写 `DEVELOPER` |
 | HQL 脚本 | `/teams/{teamId}/projects/{projectId}/repositories/{repositoryId}/scripts`、`/{scriptId}`、`/versions`、`/versions/{versionNo}`、`/diff`、`/rollback` | 查询 `VIEWER`；写 `DEVELOPER` |
 | 表元数据 / 样例 | `.../repositories/{repositoryId}/table-meta`、`/{metaId}/refresh`；`.../samples`、`/{sampleId}/refresh` | 查询 `VIEWER`；写 `DEVELOPER` |
-| HQL 执行 | `POST /teams/{teamId}/projects/{projectId}/repositories/{repositoryId}/executions`（等价路径：去掉 `projectId` 或仅 `repositoryId`）；`GET /teams/{teamId}/executions`、`/executions/{taskId}`、`/executions/{taskId}/result`、`POST .../cancel`；`GET /teams/{teamId}/monitor/queue`（另有去掉 `teamId` 的等价短路径） | 查询 `VIEWER`；提交/取消 `DEVELOPER`；`GET /monitor/queue` 全局 `ADMIN` |
+| HQL 执行 | `POST /teams/{teamId}/projects/{projectId}/repositories/{repositoryId}/executions`（等价路径：去掉 `projectId` 或仅 `repositoryId`）；`GET /teams/{teamId}/executions`、`/executions/{taskId}`、`/executions/{taskId}/result`、`POST .../cancel`；`GET /teams/{teamId}/monitor/queue`（另有去掉 `teamId` 的等价短路径） | 查询 `VIEWER`；提交/取消 `TESTER`；`GET /monitor/queue` 全局 `ADMIN` |
 | DAG 定义 | `/teams/{teamId}/projects/{projectId}/repositories/{repositoryId}/dags`、`/{dagId}`（另有去掉 `projectId` 的等价路径） | 查询 `VIEWER`；写 `DEVELOPER` |
-| DAG 运行 `dag-runs` | `POST /teams/{teamId}/dags/{dagId}/runs`、`POST /teams/{teamId}/dag-runs`；`GET /teams/{teamId}/dag-runs`、`/{runId}`、`/{runId}/graph`、`/{runId}/timeline`；`POST .../{runId}/rerun`、`/cancel`、`/nodes/{nodeId}/retry|cancel|skip` | 查询 `VIEWER`；触发/操作 `DEVELOPER` |
-| 集群查询 `catalog` | `/teams/{teamId}/connections/{connectionId}/catalog/databases`、`/databases/{database}/tables`、`/tables/{table}/columns`、`/partitions`、`/ddl`；`POST /tables/{table}/sample` | 查询 `VIEWER`；采样 `DEVELOPER` |
+| DAG 运行 `dag-runs` | `POST /teams/{teamId}/dags/{dagId}/runs`、`POST /teams/{teamId}/dag-runs`；`GET /teams/{teamId}/dag-runs`、`/{runId}`、`/{runId}/graph`、`/{runId}/timeline`；`POST .../{runId}/rerun`、`/cancel`、`/nodes/{nodeId}/retry|cancel|skip` | 查询 `VIEWER`；触发/操作 `TESTER` |
+| 集群查询 `catalog` | `/teams/{teamId}/connections/{connectionId}/catalog/databases`、`/databases/{database}/tables`、`/tables/{table}/columns`、`/partitions`、`/ddl`；`POST /tables/{table}/sample` | 查询 `VIEWER`；采样 `TESTER` |
 | 监控 `monitor` | `GET /teams/{teamId}/monitor/overview`、`/probes`、`/probes/{connectionId}`；`GET /monitor/overview`、`/monitor/probes` | 团队 `VIEWER`；全局视图全局 `ADMIN` |
 | 运维 `ops` | `GET /teams/{teamId}/ops/runbooks`；`POST /teams/{teamId}/ops/actions` | 指引 `VIEWER`；动作 `DEVELOPER` |
 
@@ -293,7 +302,7 @@ dwm/
 | `/login` | 登录 | 公开；已登录自动跳转 |
 | `/change-password` | 修改密码 | 首次登录强制改密时除本页外全部拦截 |
 | `/teams` | 我的团队 | 选择/切换当前团队（Pinia 保存） |
-| `/team` | 团队成员与设置 | 成员、角色、暂停团队等 |
+| `/team` | 团队成员与设置 | 按用户昵称添加成员、四档角色（管理员/开发人员/测试人员/只读人员）、唯一管理员不可降级或移除、暂停团队等 |
 | `/connections` | 连接管理 | 连接 CRUD、测试、密钥状态 |
 | `/projects`、`/projects/:projectId` | 项目 / 项目详情 | 需求、设计文档（版本/回滚） |
 | `/repositories`、`/repositories/:repositoryId` | 代码库 / 详情 | 脚本版本/diff/回滚、表元数据与样例、执行 |
@@ -328,7 +337,7 @@ npm run dev          # 可选：http://127.0.0.1:5173，/api 代理到 http://12
 
 ```bash
 cd g:/opencode/mini-cluster/dwm
-mvn -B test                       # 运行 130 项测试（H2）
+mvn -B test                       # 运行 137 项测试（H2）
 mvn -B clean package
 
 # 需要本机 PostgreSQL（schema dwm）与已运行的 Hive minicluster
@@ -470,8 +479,9 @@ docker compose ps
 ## 9. 测试说明
 
 - 命令：`cd g:/opencode/mini-cluster/dwm && mvn -B test`
-- 现状：27 个测试类、**130 项测试通过**（`target/surefire-reports`）。覆盖：
+- 现状：28 个测试类、**137 项测试通过**（`target/surefire-reports`）。覆盖：
   - 认证与安全：`AuthServiceTest`、`BootstrapAdminInitializerTest`、`RegistrationDisabledTest`、`SecurityIntegrationTest`、`SsoRulesTest`、`TeamAccessGuardTest`；
+  - 团队：`TeamIntegrationTest`（按昵称/用户名回退添加成员、重名昵称与未知昵称、唯一管理员降级/移除 409、`TESTER`/`VIEWER` 权限边界）；
   - 连接与凭据：`ConnectionCryptoServiceTest`、`ConnectionIntegrationTest`、`JdbcUrlValidatorTest`；
   - 代码库/脚本：`Stage4IntegrationTest`；
   - 执行：`ExecutionIntegrationTest`、`ExecutionDispatchIntegrationTest`、`ExecutionSqlParserTest`、`LockManagerTest`；
@@ -483,8 +493,8 @@ docker compose ps
   - `dwm.scheduler.enabled=false` 关闭后台派发/探活调度（测试内手动触发）；
   - Hive 驱动路径指向不存在的 `parser-not-installed.jar`，故意走 `LEXICAL_FALLBACK` 词法解析；主密钥为固定测试值。
 - **真实环境验证（2026-12-21 已执行）**：
-  - 真实 PostgreSQL 16 + Flyway `V1/V2/V4/V5/V6` 已在 compose 栈验证通过（`flyway_schema_history` 全部 success，关键 CHECK 约束与部分唯一索引 `uq_dag_run_active_one` 等存在）；
-  - 浏览器 E2E 位于 `web/e2e/`（Playwright，独立工程，`cd web/e2e && npm install && npx playwright install chromium && npx playwright test`；本机默认 CDN 不可达时用 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`；测试对象为已运行的 `http://127.0.0.1:8080`，不 mock API）。2026-12-21 在真实栈上 15/15 通过；
+  - 真实 PostgreSQL 16 + Flyway `V1/V2/V4/V5/V6/V7` 已在 compose 栈验证通过（`flyway_schema_history` 全部 success，关键 CHECK 约束与部分唯一索引 `uq_dag_run_active_one` 等存在；V7 已将 `team_member.team_role` 的 `OWNER` 迁移为 `ADMIN` 并更新 CHECK 为 `ADMIN/DEVELOPER/TESTER/VIEWER`）；
+  - 浏览器 E2E 位于 `web/e2e/`（Playwright，独立工程，`cd web/e2e && npm install && npx playwright install chromium && npx playwright test`；本机默认 CDN 不可达时用 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`；测试对象为已运行的 `http://127.0.0.1:8080`，不 mock API）。2026-12-21 在真实栈上 16/16 通过（含按昵称添加成员、切换角色、移除成员与唯一管理员 409 用例）；
   - 真实 Hive 3.1.3（`hive-minicluster`，HS2 10000 / Web UI JMX 10002）上的 `SELECT`/`CREATE DATABASE`/`CREATE TABLE`/`INSERT OVERWRITE`、DAG 两节点运行、catalog 元数据与采样、JDBC 探活、HS2 堆压力采集均已通过 API 冒烟验证；
   - 真实 HS2 上的 Hive 集成测试尚未纳入 `mvn verify -Pit` 自动化（当前以 compose 冒烟 + E2E 覆盖，列为后续）；
   - 30 分钟并发压测（2026-12-21，Docker 4 CPU / 7.76 GiB，`DWM_EXECUTION_MAX_CONCURRENT=3`）：写互斥验证通过（并发 3 下同时 1 个写任务持锁、3 个写全部串行成功）；只读浸泡 78 批 / 234 条查询中 228 成功、6 失败，原因为 `hive-minicluster` 两次触及 3 GiB 内存上限并重启（DWM server/postgres/web 零重启、零 OOM、日志零 ERROR/WARN），稳态单查询约 19.3s（并发 1 基线 10.0s），每批 3 条约 19.6s（串行约 30.0s）。结论：并发 3 未通过稳定性门禁，已恢复并保持并发 1；报告见 `../deliverables/engineering-assurance/load-test-dwm-2026-12-21.md`；

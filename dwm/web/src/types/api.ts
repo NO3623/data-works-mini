@@ -42,7 +42,7 @@ export interface ChangePasswordPayload {
 
 /* ------------------------------- 团队 ------------------------------- */
 
-export type TeamRole = 'OWNER' | 'DEVELOPER' | 'VIEWER'
+export type TeamRole = 'ADMIN' | 'DEVELOPER' | 'TESTER' | 'VIEWER'
 
 export interface Team {
   id: number
@@ -58,6 +58,8 @@ export interface TeamMember {
   teamId: number
   userId: number
   teamRole: TeamRole
+  username?: string | null
+  nickname?: string | null
 }
 
 export interface CreateTeamPayload {

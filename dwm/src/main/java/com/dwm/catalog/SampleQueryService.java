@@ -49,7 +49,7 @@ public class SampleQueryService {
 
     public CatalogViews.SampleView sample(Long teamId, Long connectionId, String database, String table,
                                           Integer requestedLimit, DwmPrincipal principal) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         Team team = teamMapper.findById(teamId);
         if (team == null) {
             throw new DwmException(ErrorCode.NOT_FOUND, "团队不存在");

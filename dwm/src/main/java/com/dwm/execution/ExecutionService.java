@@ -105,7 +105,7 @@ public class ExecutionService {
                                           Long projectId,
                                           Long repositoryId,
                                           ExecutionRequests.SubmitExecutionRequest request) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         DwmPrincipal principal = principal(authentication);
 
         Project project = projectMapper.findById(projectId);
@@ -314,7 +314,7 @@ public class ExecutionService {
 
     @Transactional
     public ExecutionViews.TaskView cancel(Long teamId, Long taskId) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         ExecutionTask task = requireTask(teamId, taskId);
         boolean wasRunning = "RUNNING".equalsIgnoreCase(task.getStatus());
         String message = wasRunning && "WRITE".equalsIgnoreCase(task.getTaskType())

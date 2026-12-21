@@ -6,6 +6,9 @@ public class TeamMember {
     private Long teamId;
     private Long userId;
     private String teamRole;
+    /** 展示用：成员的用户名与昵称（由成员列表查询联表填充）。 */
+    private String username;
+    private String nickname;
 
     public Long getId() {
         return id;
@@ -37,5 +40,21 @@ public class TeamMember {
 
     public void setTeamRole(String teamRole) {
         this.teamRole = teamRole;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getNickname() {
+        return nickname;
+    }
+
+    public void setNickname(String nickname) {
+        this.nickname = nickname;
     }
 }

@@ -31,7 +31,7 @@ public class ExecutionController {
             "/teams/{teamId}/projects/{projectId}/repositories/{repositoryId}/executions",
             "/teams/{teamId}/repositories/{repositoryId}/executions"
     })
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ExecutionViews.TaskView> submit(
             Authentication authentication,
@@ -84,7 +84,7 @@ public class ExecutionController {
     }
 
     @PostMapping({"/teams/{teamId}/executions/{taskId}/cancel", "/executions/{taskId}/cancel"})
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     public ApiResponse<ExecutionViews.TaskView> cancel(
             @PathVariable(name = "teamId", required = false) Long pathTeamId,
             @PathVariable Long taskId) {

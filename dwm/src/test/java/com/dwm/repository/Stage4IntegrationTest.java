@@ -232,7 +232,7 @@ class Stage4IntegrationTest {
     private Fixture fixture(String prefix) {
         SysUser owner = createUser(prefix + "-owner-" + suffix(), "USER");
         Team team = createTeam(prefix + "team" + suffix(), owner.getId());
-        addMember(team.getId(), owner.getId(), TeamRole.OWNER);
+        addMember(team.getId(), owner.getId(), TeamRole.ADMIN);
         Project project = createProject(team.getId(), prefix + "proj" + suffix(), "Project " + prefix);
         return new Fixture(owner, team, project, principal(owner));
     }

@@ -303,7 +303,7 @@ class CatalogIntegrationTest {
         team.setName("t" + suffix);
         team.setCreatedBy(owner.getId());
         teamMapper.insert(team);
-        member(team, owner, TeamRole.OWNER);
+        member(team, owner, TeamRole.ADMIN);
         member(team, viewer, TeamRole.VIEWER);
         ClusterConnection connection = new ClusterConnection();
         connection.setTeamId(team.getId());

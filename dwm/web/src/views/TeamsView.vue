@@ -34,7 +34,7 @@ const guideLead = computed(
 const guidePoints = [
   {
     term: '创建与角色',
-    desc: '新建团队后，创建者自动成为团队所有者（OWNER），可按用户 ID 添加成员并分配 OWNER / DEVELOPER / VIEWER 角色。',
+    desc: '新建团队后，创建者自动成为团队管理员（ADMIN），可按用户昵称添加成员并分配 管理员 / 开发人员 / 测试人员 / 只读人员 角色。',
   },
   {
     term: '权限边界',
@@ -112,7 +112,7 @@ async function submitCreate(): Promise<void> {
       description: createForm.description.trim() || undefined,
     })
     createVisible.value = false
-    ElMessage.success(`团队「${team.name}」创建成功，你已成为团队所有者`)
+    ElMessage.success(`团队「${team.name}」创建成功，你已成为团队管理员`)
     await router.push('/team')
   } catch (error) {
     createError.value = describeError(error)

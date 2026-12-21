@@ -33,6 +33,7 @@ public enum ErrorCode {
     CROSS_TEAM_COPY_DENIED(403, "禁止跨团队复制代码库"),
     DAG_DISABLED(409, "DAG 已停用"),
     LAST_LOCAL_ADMIN(409, "不能停用最后一个本地管理员"),
+    LAST_TEAM_ADMIN(409, "团队至少需要保留一名管理员"),
 
     QUEUE_FULL(429, "队列已满"),
 

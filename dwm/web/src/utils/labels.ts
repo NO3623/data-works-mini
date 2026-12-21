@@ -90,9 +90,10 @@ export function taskTypeLabel(type: string | null | undefined): string {
 }
 
 export const ROLE_LABEL: Record<string, string> = {
-  OWNER: '所有者 OWNER',
-  DEVELOPER: '开发者 DEVELOPER',
-  VIEWER: '只读成员 VIEWER',
+  ADMIN: '管理员',
+  DEVELOPER: '开发人员',
+  TESTER: '测试人员',
+  VIEWER: '只读人员',
 }
 
 export function roleLabel(role: string | null | undefined): string {
@@ -100,7 +101,7 @@ export function roleLabel(role: string | null | undefined): string {
   return ROLE_LABEL[role.toUpperCase()] ?? role
 }
 
-export const ROLE_RANK: Record<string, number> = { VIEWER: 1, DEVELOPER: 2, OWNER: 3 }
+export const ROLE_RANK: Record<string, number> = { VIEWER: 1, TESTER: 2, DEVELOPER: 3, ADMIN: 4 }
 
 export function roleRank(role: string): number {
   return ROLE_RANK[role.toUpperCase()] ?? 0

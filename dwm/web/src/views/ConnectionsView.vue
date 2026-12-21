@@ -32,7 +32,7 @@ const form = reactive({
   enabled: true,
 })
 
-const canManage = computed(() => teamStore.can('OWNER'))
+const canManage = computed(() => teamStore.can('ADMIN'))
 const canView = computed(() => teamStore.can('VIEWER'))
 const teamId = computed(() => teamStore.currentTeamId)
 
@@ -228,8 +228,8 @@ async function remove(item: ConnectionView): Promise<void> {
     <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="!canManage" class="hint-box info">
-      仅团队所有者（OWNER）或平台 ADMIN 可以新建、编辑、删除连接；当前你的有效角色为
-      {{ teamStore.isAdmin ? '平台 ADMIN（视同 OWNER）' : roleLabel(teamStore.currentRole) }}（可查看与测试连接）。
+      仅团队管理员（ADMIN）或平台 ADMIN 可以新建、编辑、删除连接；当前你的有效角色为
+      {{ teamStore.isAdmin ? '平台 ADMIN（视同管理员）' : roleLabel(teamStore.currentRole) }}（可查看与测试连接）。
     </div>
 
     <div v-if="loadError" class="hint-box danger">

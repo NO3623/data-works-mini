@@ -98,7 +98,7 @@ public class DagRunService {
 
     @Transactional
     public DagViews.RunView trigger(Long teamId, Long dagId, DwmPrincipal principal, Map<String, Object> params) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         Dag dag = dagMapper.findActiveById(dagId);
         if (dag == null || !teamId.equals(dag.getTeamId())) {
             throw new DwmException(ErrorCode.NOT_FOUND, "DAG 不存在");
@@ -140,7 +140,7 @@ public class DagRunService {
     @Transactional
     public DagViews.RunView rerun(Long teamId, Long originalRunId, DwmPrincipal principal,
                                   DagRequests.RerunRequest request) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         DagRun original = requireRun(teamId, originalRunId);
         DagRunStatus originalStatus = DagRunStatus.parse(original.getStatus());
         if (originalStatus != null && originalStatus.isActive()) {
@@ -299,7 +299,7 @@ public class DagRunService {
 
     @Transactional
     public DagViews.RunView cancelRun(Long teamId, Long runId, DwmPrincipal principal) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         requireRun(teamId, runId);
         DagRun updated = coordinator.cancelRun(runId);
         auditService.record(teamId, "DAG_RUN_CANCEL_REQUESTED", "dag_run", String.valueOf(runId),
@@ -309,7 +309,7 @@ public class DagRunService {
 
     @Transactional
     public DagViews.RunView cancelNode(Long teamId, Long runId, Long nodeId, DwmPrincipal principal) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         requireRun(teamId, runId);
         DagRun updated = coordinator.cancelNode(runId, nodeId);
         auditService.record(teamId, "DAG_NODE_CANCEL_REQUESTED", "dag_run_node",
@@ -319,7 +319,7 @@ public class DagRunService {
 
     @Transactional
     public DagViews.RunView retryNode(Long teamId, Long runId, Long nodeId, DwmPrincipal principal) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         requireRun(teamId, runId);
         DagRun updated = coordinator.retryNode(runId, nodeId);
         auditService.record(teamId, "DAG_NODE_RETRY_REQUESTED", "dag_run_node",
@@ -329,7 +329,7 @@ public class DagRunService {
 
     @Transactional
     public DagViews.RunView skipNode(Long teamId, Long runId, Long nodeId, DwmPrincipal principal) {
-        accessGuard.require(teamId, TeamRole.DEVELOPER);
+        accessGuard.require(teamId, TeamRole.TESTER);
         requireRun(teamId, runId);
         DagRun updated = coordinator.skipNode(runId, nodeId);
         auditService.record(teamId, "DAG_NODE_SKIP_REQUESTED", "dag_run_node",

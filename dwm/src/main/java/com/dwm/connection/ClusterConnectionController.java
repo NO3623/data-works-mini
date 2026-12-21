@@ -37,7 +37,7 @@ public class ClusterConnectionController {
     }
 
     @PostMapping
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ConnectionResponse> create(
             Authentication authentication,
@@ -55,7 +55,7 @@ public class ClusterConnectionController {
     }
 
     @PutMapping("/{connectionId}")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<ConnectionResponse> update(
             Authentication authentication,
             @PathVariable Long teamId,
@@ -65,7 +65,7 @@ public class ClusterConnectionController {
     }
 
     @DeleteMapping("/{connectionId}")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Void> delete(Authentication authentication,
                                     @PathVariable Long teamId,
                                     @PathVariable Long connectionId) {

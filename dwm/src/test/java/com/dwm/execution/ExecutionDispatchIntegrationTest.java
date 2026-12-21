@@ -336,7 +336,7 @@ class ExecutionDispatchIntegrationTest {
         SysUser owner = ExecutionTestSupport.user(userMapper, passwordEncoder,
                 prefix + "-owner-" + suffix, "USER");
         Team team = ExecutionTestSupport.team(teamMapper, "t" + suffix, owner);
-        ExecutionTestSupport.member(memberMapper, team, owner, TeamRole.OWNER);
+        ExecutionTestSupport.member(memberMapper, team, owner, TeamRole.ADMIN);
         Project project = ExecutionTestSupport.project(projectMapper, team, "p" + suffix);
         ClusterConnection connection = ExecutionTestSupport.connection(connectionMapper, cryptoService,
                 team, owner, "c" + suffix, "cluster-" + suffix);

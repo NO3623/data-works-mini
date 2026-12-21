@@ -38,7 +38,7 @@ const guidePoints = [
   },
   {
     term: '权限',
-    desc: '新建/编辑/删除项目需要 DEVELOPER 及以上角色；VIEWER 仅可查看。',
+    desc: '新建/编辑/删除项目需要开发人员及以上角色；只读人员仅可查看。',
   },
   {
     term: '删除影响',
@@ -176,7 +176,7 @@ function openDetail(project: Project): void {
 
     <PageGuide :lead="guideLead" :points="guidePoints" />
 
-    <div v-if="!canEdit" class="hint-box info">当前角色仅可查看项目；新建/编辑/删除项目需要 DEVELOPER 及以上角色。</div>
+    <div v-if="!canEdit" class="hint-box info">当前角色仅可查看项目；新建/编辑/删除项目需要开发人员及以上角色。</div>
 
     <div v-if="loadError" class="hint-box danger">
       {{ loadError }}

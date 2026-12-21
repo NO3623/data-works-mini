@@ -121,7 +121,7 @@ public class RepositoryService {
 
     @Transactional
     public void forceDelete(Long teamId, Long projectId, Long repositoryId) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         requireProject(teamId, projectId);
         requireRepository(projectId, repositoryId);
         repositoryMapper.hardDelete(repositoryId);

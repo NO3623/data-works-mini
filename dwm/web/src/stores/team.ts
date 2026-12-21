@@ -34,7 +34,7 @@ export const useTeamStore = defineStore('team', () => {
   const currentTeamId = ref<number | null>(readStoredTeamId())
   const currentTeam = ref<Team | null>(null)
   const members = ref<TeamMember[]>([])
-  /** 非 ADMIN 用户在成员表中的真实团队角色；ADMIN 恒视同 OWNER。 */
+  /** 非 ADMIN 用户在成员表中的真实团队角色；平台 ADMIN 恒视同团队管理员（ADMIN）。 */
   const memberRole = ref<TeamRole | null>(null)
   const loading = ref(false)
   const teamsLoaded = ref(false)
@@ -42,9 +42,9 @@ export const useTeamStore = defineStore('team', () => {
 
   const isAdmin = computed(() => userStore.isAdmin)
 
-  /** 当前团队的有效角色：ADMIN 视同 OWNER，否则取成员表中的角色。 */
+  /** 当前团队的有效角色：平台 ADMIN 视同团队管理员（ADMIN），否则取成员表中的角色。 */
   const currentRole = computed<TeamRole | null>(() => {
-    if (isAdmin.value) return 'OWNER'
+    if (isAdmin.value) return 'ADMIN'
     return memberRole.value
   })
 
@@ -164,9 +164,9 @@ export const useTeamStore = defineStore('team', () => {
     return team
   }
 
-  async function addMember(userId: number, role: TeamRole): Promise<TeamMember> {
+  async function addMember(nickname: string, role: TeamRole): Promise<TeamMember> {
     const teamId = requireTeamId()
-    const member = await teamApi.addMember(teamId, userId, role)
+    const member = await teamApi.addMember(teamId, nickname, role)
     await refreshMembers()
     return member
   }

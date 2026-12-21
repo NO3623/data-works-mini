@@ -30,7 +30,7 @@ const reqLoading = ref(false)
 const activeTab = ref<'requirements' | 'docs' | 'repos'>('requirements')
 
 const canEdit = computed(() => teamStore.can('DEVELOPER'))
-const canForce = computed(() => teamStore.can('OWNER'))
+const canForce = computed(() => teamStore.can('ADMIN'))
 
 const guideLead = computed(() => {
   const desc = project.value?.description || '暂无项目描述'
@@ -53,7 +53,7 @@ const guidePoints = [
   },
   {
     term: '权限与删除',
-    desc: '新建/编辑需要 DEVELOPER 及以上角色。软删除仅限空代码库，30 天内可按 ID 恢复（列表不返回已删除代码库，需手动输入 ID）；强制删除仅 OWNER 可操作，只物理删除平台记录，不会删除 Hive 上的库表数据。',
+    desc: '新建/编辑需要开发人员及以上角色。软删除仅限空代码库，30 天内可按 ID 恢复（列表不返回已删除代码库，需手动输入 ID）；强制删除仅管理员可操作，只物理删除平台记录，不会删除 Hive 上的库表数据。',
   },
 ]
 

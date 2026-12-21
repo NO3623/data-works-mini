@@ -267,7 +267,7 @@ sys_user(id, username UQ, password_hash, display_name, enabled,
          global_role CHECK IN ('ADMIN','USER'), auth_source, created_at)
 team(id, code UQ CHECK code ~ '^[a-z][a-z0-9_]{1,20}$', name, description,
      created_by, created_at)                    -- code 即库名前缀，创建后不可改
-team_member(team_id, user_id, team_role CHECK IN ('OWNER','DEVELOPER','VIEWER'),
+team_member(team_id, user_id, team_role CHECK IN ('ADMIN','DEVELOPER','TESTER','VIEWER'),
             UQ(team_id, user_id))
 cluster_connection(id, team_id, name, jdbc_url, cluster_ref, username,
                    password_enc, key_version, extra_params jsonb, enabled,
@@ -336,7 +336,7 @@ probe_log / audit_log / app_config
 | 模块 | 职责 | 最小实现范围（MVP） | 非目标 |
 |---|---|---|---|
 | M1 用户与认证 | 注册/登录/退出/改密、Session、CSRF、首个管理员、`IdentityProvider` 抽象 | 本地账号；注册开关；强制改密；失败审计与简单限流 | 真正 SSO 对接 |
-| M2 团队与集群连接 | 多团队归属、团队角色、连接 CRUD/测试、URL 白名单、凭据加密 | OWNER/DEVELOPER/VIEWER；连接脱敏返回；密钥按团队派生 | 强隔离、多 HS2 |
+| M2 团队与集群连接 | 多团队归属、团队角色、连接 CRUD/测试、URL 白名单、凭据加密 | ADMIN（管理员）/ DEVELOPER（开发人员）/ TESTER（测试人员）/ VIEWER（只读人员）；按用户昵称添加成员；唯一管理员不可降级或移除；连接脱敏返回；密钥按团队派生 | 强隔离、多 HS2 |
 | M3 项目 / 需求 / 设计文档 | 项目隶属团队；需求与 Markdown 文档版本 | CRUD + 版本/回滚 | 附件、全文检索 |
 | M4 代码库与 HQL | 代码库通用容器；脚本版本化；元数据与样例 | 建库/复制/软删除；脚本版本 diff/回滚；样例上传预览 | 跨团队移动（禁止） |
 | M5 HQL 执行 | 分类、解析校验、锁、队列、派发、结果截断、取消、重试 | 完整链路，见 §8.1 | CSV 导出 |
@@ -478,7 +478,10 @@ PAUSED 不是终态
 | 注册 | `dwm.auth.register-enabled`（默认 true）；新注册用户固定 USER，不属于任何团队；**不提供默认角色配置项** |
 | 登录保护 | 不锁定账号、不限制会话数；保留失败审计，按用户名简单限流（`dwm.auth.login-max-failures=0` 表示关闭） |
 | 扩展点 | `IdentityProvider.authenticate/findByUsername/linkAccount` 返回 `DwmPrincipal(userId, username, globalRole, authSource)`；`LocalIdentityProvider` 为本期实现 |
-| 团队角色 | `TeamRoleResolver` 每次请求从 PostgreSQL 解析，按 userId 缓存 60 秒；成员/角色变更主动清缓存 |
+| 团队角色 | 由低到高 `VIEWER`（只读人员，rank 1）< `TESTER`（测试人员，rank 2）< `DEVELOPER`（开发人员，rank 3）< `ADMIN`（管理员，rank 4）；创建团队者自动为 `ADMIN`；`TeamRoleResolver` 每次请求从 PostgreSQL 解析，按 userId 缓存 60 秒；成员/角色变更主动清缓存 |
+| 权限口径 | `VIEWER` 只读；`TESTER` 追加提交 / 取消 HQL 执行、catalog 采样、触发 / 重跑 / 取消 DAG 运行与节点操作；`DEVELOPER` 追加项目 / 需求 / 设计文档 / 代码库 / 脚本 / 表元数据 / DAG 定义 / 运维动作；`ADMIN` 追加团队设置与管理、成员管理、连接管理、代码库强制删除 |
+| 成员添加 | `POST /teams/{teamId}/members` 请求体 `{nickname, teamRole}`，按 `sys_user.display_name` 匹配（忽略首尾空白与大小写）；未设置昵称的历史用户回退按用户名（不区分大小写）匹配；未找到 404 `NOT_FOUND`、重名昵称 400、已停用或已是成员 400、非法角色值 400；成员列表返回 `userId`、`username`、`nickname`、`teamRole` |
+| 唯一管理员保护 | 团队至少保留一名 `ADMIN`；仅一名管理员时将其降级或移除返回 409 `LAST_TEAM_ADMIN`；成员增删改在事务内对团队行 `SELECT ... FOR UPDATE` 加锁 |
 | SSO 规则 | `dwm.auth.sso-enabled=true` 时强制关闭本地注册；必须保留至少一个本地管理员；禁用或降级最后一个本地管理员被拒绝；同时关闭本地登录导致启动失败 |
 | 鉴权口径 | 非成员访问团队资源统一 404（响应不含资源字段）；成员角色不足 403；平台 ADMIN 在任意团队视同全部团队角色 |
 
@@ -553,6 +556,7 @@ PAUSED 不是终态
 | 400 | `INVALID_JDBC_URL` | 协议非 `jdbc:hive2://`、URL 内嵌凭据/敏感参数、主机端口不在白名单 |
 | 400 | `NOT_DAG_NODE` | MANUAL 重跑的 nodeIds 不属于该 DAG |
 | 400 | `RERUN_MODE_NOT_ALLOWED` | 对 SUCCESS 运行使用非 FULL 重跑模式 |
+| 400 | `BAD_REQUEST` | 非法团队角色值、添加成员时昵称存在多个同名用户、用户已停用或已是成员 |
 | 403 | `TEAM_ROLE_INSUFFICIENT` | 团队成员但角色不足；CSRF 令牌缺失也返回 403 |
 | 404 | `TEAM_RESOURCE_NOT_FOUND` | 非成员访问团队资源；响应不得包含资源字段 |
 | 409 | `DAG_RUN_ACTIVE` | 重复触发活跃运行、原运行未结束时重跑；响应带 `existingRunId` |
@@ -560,6 +564,7 @@ PAUSED 不是终态
 | 409 | `RESOURCE_NOT_EMPTY` | 删除非空代码库；响应列出脚本数、样例数、DAG 数 |
 | 409 | `DAG_DISABLED` | 对 `enabled=false` 的 DAG 新建运行 |
 | 409 | `LAST_LOCAL_ADMIN` | 启用 SSO 后禁用或降级最后一个本地管理员 |
+| 409 | `LAST_TEAM_ADMIN` | 将团队唯一的管理员改为其他角色或将其移除（需先添加另一名管理员） |
 | 429 | `QUEUE_FULL` | 集群或团队队列满；响应带当前队列深度 |
 | 500 / 任务失败 | `LOCK_WAIT_TIMEOUT` | 等锁超时（读 60s / 写 300s / 累计 600s）；任务 FAILED |
 | 任务失败 | `TIMEOUT` | 查询超时；任务 TIMEOUT，不重试 |
@@ -634,6 +639,7 @@ web/src/
 | C | 重试与取消 | 瞬时故障重试 1 次、退避 30 秒、重新取锁；查询超时不重试；累计等锁到顶不重试；取消不触发重试 |
 | C | 连接池 | 连续执行多个含 SET/USE/ADD JAR 的任务后连接池不耗尽；**不实现“每任务建连”退化方案** |
 | T | 团队隔离 | 非成员 404 且不含资源字段、角色不足 403、被移出后立即失效；跨团队连接被拒绝 |
+| T | 团队成员与角色 | 按昵称添加成员（忽略大小写与首尾空白），未设昵称回退用户名；重名昵称 400、未知昵称 404、非法角色 400；唯一 ADMIN 降级或移除 409 `LAST_TEAM_ADMIN`，添加第二管理员后可调整；TESTER 可提交执行 / 采样 / DAG 运行但不可编辑资产，VIEWER 只读 |
 | T | 解析校验 | CTE 别名、子查询、UNION、`INSERT INTO ... SELECT` 两侧、多语句、`USE`、字面量/注释不误拦；解析失败 fail-closed |
 | T | 连接安全 | 协议、白名单、`clusterRef` 提取、`用户名:密码@` 内嵌拒绝；同一密码在不同团队密文不同；主密钥缺失启动失败 |
 | R | 代码库 | 3 个库互不可见；删除非空 409；强制删除只删平台记录；复制时数据样例不复制、连接重新绑定 |

@@ -17,7 +17,7 @@ const teamStore = useTeamStore()
 const executionStore = useExecutionStore()
 
 const teamId = computed(() => teamStore.currentTeamId ?? 0)
-const canRun = computed(() => teamStore.can('DEVELOPER'))
+const canRun = computed(() => teamStore.can('TESTER'))
 
 const STATUS_OPTIONS = [
   { value: '', label: '全部状态' },

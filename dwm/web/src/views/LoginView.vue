@@ -154,7 +154,7 @@ async function handleRegister(): Promise<void> {
               <el-input v-model="registerForm.username" placeholder="3–64 个字符" size="large" autocomplete="username" clearable />
             </label>
             <label class="field">
-              <span>显示名（可选）</span>
+              <span>昵称（可选）</span>
               <el-input v-model="registerForm.displayName" placeholder="例如：张三" size="large" clearable />
             </label>
             <label class="field">

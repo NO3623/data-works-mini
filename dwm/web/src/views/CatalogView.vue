@@ -18,7 +18,7 @@ const router = useRouter()
 const teamStore = useTeamStore()
 
 const teamId = computed(() => teamStore.currentTeamId ?? 0)
-const canSample = computed(() => teamStore.can('DEVELOPER'))
+const canSample = computed(() => teamStore.can('TESTER'))
 
 const connections = ref<ConnectionView[]>([])
 const connectionsLoading = ref(false)
@@ -87,7 +87,7 @@ const guidePoints = [
   },
   {
     term: '权限与刷新',
-    desc: '采样提交需要 DEVELOPER 及以上角色，其他角色仅可浏览元数据；采样任务进行中每 1.5 秒自动刷新状态，成功后展示结果表格预览。',
+    desc: '采样提交需要测试人员及以上角色，其他角色仅可浏览元数据；采样任务进行中每 1.5 秒自动刷新状态，成功后展示结果表格预览。',
   },
 ]
 

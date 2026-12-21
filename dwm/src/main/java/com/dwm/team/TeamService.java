@@ -50,11 +50,11 @@ public class TeamService {
         team.setCreatedBy(principal.getUserId());
         teamMapper.insert(team);
 
-        TeamMember owner = new TeamMember();
-        owner.setTeamId(team.getId());
-        owner.setUserId(principal.getUserId());
-        owner.setTeamRole(TeamRole.OWNER.name());
-        memberMapper.insert(owner);
+        TeamMember admin = new TeamMember();
+        admin.setTeamId(team.getId());
+        admin.setUserId(principal.getUserId());
+        admin.setTeamRole(TeamRole.ADMIN.name());
+        memberMapper.insert(admin);
         roleResolver.evict(principal.getUserId());
 
         auditService.record(team.getId(), "TEAM_CREATED", "team", String.valueOf(team.getId()),
@@ -76,7 +76,7 @@ public class TeamService {
 
     @Transactional
     public Team updateTeam(DwmPrincipal principal, Long teamId, String name, String description) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         Team team = requireTeam(teamId);
         team.setName(name);
         team.setDescription(description);
@@ -87,7 +87,7 @@ public class TeamService {
 
     @Transactional
     public Team setPaused(Long teamId, boolean paused) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         requireTeam(teamId);
         teamMapper.updatePaused(teamId, paused);
         auditService.record(teamId, paused ? "TEAM_PAUSED" : "TEAM_RESUMED", "team",
@@ -97,7 +97,7 @@ public class TeamService {
 
     @Transactional
     public void deleteTeam(DwmPrincipal principal, Long teamId) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         requireTeam(teamId);
         memberMapper.deleteByTeam(teamId);
         teamMapper.delete(teamId);
@@ -112,31 +112,44 @@ public class TeamService {
     }
 
     @Transactional
-    public TeamMember addMember(DwmPrincipal principal, Long teamId, Long userId, TeamRole role) {
-        accessGuard.require(teamId, TeamRole.OWNER);
-        requireTeam(teamId);
-        SysUser user = userMapper.findById(userId);
-        if (user == null) {
-            throw new DwmException(ErrorCode.NOT_FOUND, "用户不存在");
+    public TeamMember addMember(DwmPrincipal principal, Long teamId, String nickname, TeamRole role) {
+        accessGuard.require(teamId, TeamRole.ADMIN);
+        lockTeam(teamId);
+        String key = nickname == null ? "" : nickname.trim();
+        if (key.isEmpty()) {
+            throw new DwmException(ErrorCode.BAD_REQUEST, "请输入用户昵称");
         }
-        if (memberMapper.countByTeamAndUser(teamId, userId) > 0) {
+        SysUser user = resolveUserByNickname(key);
+        if (!user.isEnabled()) {
+            throw new DwmException(ErrorCode.BAD_REQUEST, "用户已停用，无法加入团队");
+        }
+        if (memberMapper.countByTeamAndUser(teamId, user.getId()) > 0) {
             throw new DwmException(ErrorCode.BAD_REQUEST, "用户已是团队成员");
         }
         TeamMember member = new TeamMember();
         member.setTeamId(teamId);
-        member.setUserId(userId);
+        member.setUserId(user.getId());
         member.setTeamRole(role.name());
         memberMapper.insert(member);
-        roleResolver.evict(userId);
+        member.setUsername(user.getUsername());
+        member.setNickname(user.getDisplayName());
+        roleResolver.evict(user.getId());
         auditService.record(teamId, "TEAM_MEMBER_ADDED", "team_member", String.valueOf(member.getId()),
-                "INFO", Map.of("userId", userId, "teamRole", role.name()));
+                "INFO", Map.of("userId", user.getId(), "nickname", key, "teamRole", role.name()));
         return member;
     }
 
     @Transactional
     public void removeMember(DwmPrincipal principal, Long teamId, Long userId) {
-        accessGuard.require(teamId, TeamRole.OWNER);
-        requireTeam(teamId);
+        accessGuard.require(teamId, TeamRole.ADMIN);
+        lockTeam(teamId);
+        String currentRole = memberMapper.findRole(teamId, userId);
+        if (currentRole == null) {
+            throw new DwmException(ErrorCode.NOT_FOUND, "成员不存在");
+        }
+        if (TeamRole.ADMIN.name().equals(currentRole) && memberMapper.countAdmins(teamId) <= 1) {
+            throw new DwmException(ErrorCode.LAST_TEAM_ADMIN, "团队至少需要保留一名管理员，不能移除唯一的管理员");
+        }
         memberMapper.delete(teamId, userId);
         roleResolver.evict(userId);
         auditService.record(teamId, "TEAM_MEMBER_REMOVED", "team_member", String.valueOf(userId),
@@ -145,12 +158,44 @@ public class TeamService {
 
     @Transactional
     public void changeMemberRole(DwmPrincipal principal, Long teamId, Long userId, TeamRole role) {
-        accessGuard.require(teamId, TeamRole.OWNER);
-        requireTeam(teamId);
+        accessGuard.require(teamId, TeamRole.ADMIN);
+        lockTeam(teamId);
+        String currentRole = memberMapper.findRole(teamId, userId);
+        if (currentRole == null) {
+            throw new DwmException(ErrorCode.NOT_FOUND, "成员不存在");
+        }
+        if (TeamRole.ADMIN.name().equals(currentRole) && role != TeamRole.ADMIN
+                && memberMapper.countAdmins(teamId) <= 1) {
+            throw new DwmException(ErrorCode.LAST_TEAM_ADMIN, "团队至少需要保留一名管理员，不能将唯一的管理员改为其他角色");
+        }
         memberMapper.updateRole(teamId, userId, role.name());
         roleResolver.evict(userId);
         auditService.record(teamId, "TEAM_MEMBER_ROLE_CHANGED", "team_member", String.valueOf(userId),
                 "INFO", Map.of("userId", userId, "teamRole", role.name()));
+    }
+
+    /** 优先按昵称（display_name）匹配；未设置昵称的历史用户回退按用户名匹配。 */
+    private SysUser resolveUserByNickname(String nickname) {
+        List<SysUser> matches = userMapper.findByDisplayName(nickname);
+        if (matches.isEmpty()) {
+            SysUser byUsername = userMapper.findByUsernameIgnoreCase(nickname);
+            if (byUsername != null) {
+                return byUsername;
+            }
+            throw new DwmException(ErrorCode.NOT_FOUND, "未找到昵称为「" + nickname + "」的用户");
+        }
+        if (matches.size() > 1) {
+            throw new DwmException(ErrorCode.BAD_REQUEST,
+                    "存在多个昵称为「" + nickname + "」的用户，请先消除重名或联系管理员");
+        }
+        return matches.get(0);
+    }
+
+    private void lockTeam(Long teamId) {
+        Team team = teamMapper.lockById(teamId);
+        if (team == null) {
+            throw new DwmException(ErrorCode.NOT_FOUND, "团队不存在");
+        }
     }
 
     private Team requireTeam(Long teamId) {

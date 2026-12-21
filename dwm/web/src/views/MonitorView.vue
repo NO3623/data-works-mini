@@ -208,7 +208,7 @@ function ratioText(ratio: number | null): string {
 async function submitOpsAction(): Promise<void> {
   opsError.value = ''
   if (!canRun.value) {
-    opsError.value = '提交运维动作申请需要 DEVELOPER 及以上角色'
+    opsError.value = '提交运维动作申请需要开发人员及以上角色'
     return
   }
   if (!opsForm.note.trim()) {
@@ -506,7 +506,7 @@ async function submitOpsAction(): Promise<void> {
             <el-checkbox v-model="opsForm.confirmed">
               我已知悉：该动作不会被平台自动执行，仅记录 WARN 审计（executed=false），需由人工在维护窗口执行
             </el-checkbox>
-            <div v-if="!canRun" class="hint-box info">提交运维动作申请需要 DEVELOPER 及以上角色；当前角色仅可查看。</div>
+            <div v-if="!canRun" class="hint-box info">提交运维动作申请需要开发人员及以上角色；当前角色仅可查看。</div>
             <div v-if="opsError" class="hint-box danger">{{ opsError }}</div>
             <div class="toolbar">
               <el-button type="danger" :loading="opsSubmitting" :disabled="!canRun" @click="submitOpsAction">

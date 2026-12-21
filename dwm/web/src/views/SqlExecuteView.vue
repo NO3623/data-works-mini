@@ -22,7 +22,7 @@ const router = useRouter()
 const teamStore = useTeamStore()
 
 const teamId = computed(() => teamStore.currentTeamId ?? 0)
-const canRun = computed(() => teamStore.can('DEVELOPER'))
+const canRun = computed(() => teamStore.can('TESTER'))
 
 const loading = ref(false)
 const loadError = ref('')
@@ -187,7 +187,7 @@ function clearEditor(): void {
 async function submit(): Promise<void> {
   submitError.value = ''
   if (!canRun.value) {
-    submitError.value = '当前团队角色不足：提交执行需要 DEVELOPER 或 OWNER 角色。'
+    submitError.value = '当前团队角色不足：提交执行需要测试人员及以上角色。'
     return
   }
   const repo = selectedRepo.value
@@ -246,13 +246,13 @@ watch(selectedRepositoryId, (next, prev) => {
 
     <PageGuide :lead="guideLead" :points="guidePoints">
       <div class="hint-box info">
-        提交执行至少需要 DEVELOPER 角色；READ = SELECT / SHOW / DESCRIBE / EXPLAIN / SET / USE，其余语句（含 DDL）归为 WRITE。
+        提交执行至少需要测试人员角色；READ = SELECT / SHOW / DESCRIBE / EXPLAIN / SET / USE，其余语句（含 DDL）归为 WRITE。
         WRITE 任务受全局写锁保护，等锁超时 300 秒；取消或超时后提示「写入可能不完整，请校验目标表」。
       </div>
     </PageGuide>
 
     <div v-if="!canRun" class="hint-box warn">
-      当前角色为 {{ teamStore.isAdmin ? '平台 ADMIN' : teamStore.currentRole }}：提交执行需要 DEVELOPER 及以上角色；你仍可编辑查看，但提交会被服务端拒绝。
+      当前角色为 {{ teamStore.isAdmin ? '平台 ADMIN' : teamStore.currentRole }}：提交执行需要测试人员及以上角色；你仍可编辑查看，但提交会被服务端拒绝。
     </div>
 
     <div v-if="loadError" class="hint-box danger">

@@ -46,7 +46,7 @@ export function getTableDdl(
   )
 }
 
-/** 采样提交（需 DEVELOPER）：作为 READ 任务进入共享执行队列，返回 taskId，结果通过执行结果接口查看。 */
+/** 采样提交（需 TESTER 及以上）：作为 READ 任务进入共享执行队列，返回 taskId，结果通过执行结果接口查看。 */
 export function submitSample(
   teamId: number,
   connectionId: number,

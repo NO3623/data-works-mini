@@ -51,7 +51,7 @@ public class TeamController {
     }
 
     @PutMapping("/{teamId}")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Team> update(Authentication authentication,
                                     @PathVariable Long teamId,
                                     @Valid @RequestBody UpdateTeamRequest request) {
@@ -60,14 +60,14 @@ public class TeamController {
     }
 
     @PatchMapping("/{teamId}/pause")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Team> setPaused(@PathVariable Long teamId,
                                        @Valid @RequestBody PauseTeamRequest request) {
         return ApiResponse.ok(teamService.setPaused(teamId, request.paused()));
     }
 
     @DeleteMapping("/{teamId}")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Void> delete(Authentication authentication, @PathVariable Long teamId) {
         teamService.deleteTeam(principal(authentication), teamId);
         return ApiResponse.ok(null);
@@ -81,17 +81,17 @@ public class TeamController {
     }
 
     @PostMapping("/{teamId}/members")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TeamMember> addMember(Authentication authentication,
                                              @PathVariable Long teamId,
                                              @Valid @RequestBody AddMemberRequest request) {
         return ApiResponse.ok(teamService.addMember(principal(authentication),
-                teamId, request.userId(), TeamRole.from(request.teamRole())));
+                teamId, request.nickname(), TeamRole.from(request.teamRole())));
     }
 
     @DeleteMapping("/{teamId}/members/{userId}")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Void> removeMember(Authentication authentication,
                                           @PathVariable Long teamId,
                                           @PathVariable Long userId) {
@@ -100,7 +100,7 @@ public class TeamController {
     }
 
     @PatchMapping("/{teamId}/members/{userId}/role")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Void> changeMemberRole(Authentication authentication,
                                               @PathVariable Long teamId,
                                               @PathVariable Long userId,
@@ -126,7 +126,9 @@ public class TeamController {
     public record UpdateTeamRequest(@NotBlank String name, String description) {
     }
 
-    public record AddMemberRequest(Long userId, @NotBlank String teamRole) {
+    public record AddMemberRequest(
+            @NotBlank(message = "请输入用户昵称") String nickname,
+            @NotBlank String teamRole) {
     }
 
     public record MemberRoleRequest(@NotBlank String teamRole) {

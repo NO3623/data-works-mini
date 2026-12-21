@@ -75,7 +75,7 @@ public class RepositoryController {
     }
 
     @DeleteMapping("/{repositoryId}/force")
-    @RequireTeamRole(TeamRole.OWNER)
+    @RequireTeamRole(TeamRole.ADMIN)
     public ApiResponse<Void> forceDelete(@PathVariable Long teamId,
                                          @PathVariable Long projectId,
                                          @PathVariable Long repositoryId) {

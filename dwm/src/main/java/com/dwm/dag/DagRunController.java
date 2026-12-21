@@ -29,7 +29,7 @@ public class DagRunController {
     }
 
     @PostMapping("/teams/{teamId}/dags/{dagId}/runs")
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DagViews.RunView> trigger(Authentication authentication,
                                                  @PathVariable Long teamId,
@@ -40,7 +40,7 @@ public class DagRunController {
     }
 
     @PostMapping("/teams/{teamId}/dag-runs")
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DagViews.RunView> triggerFromBody(Authentication authentication,
                                                          @PathVariable Long teamId,
@@ -92,7 +92,7 @@ public class DagRunController {
     }
 
     @PostMapping({"/teams/{teamId}/dag-runs/{runId}/rerun", "/dag-runs/{runId}/rerun"})
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DagViews.RunView> rerun(Authentication authentication,
                                                @PathVariable(name = "teamId", required = false) Long pathTeamId,
@@ -103,7 +103,7 @@ public class DagRunController {
     }
 
     @PostMapping({"/teams/{teamId}/dag-runs/{runId}/cancel", "/dag-runs/{runId}/cancel"})
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     public ApiResponse<DagViews.RunView> cancel(Authentication authentication,
                                                 @PathVariable(name = "teamId", required = false) Long pathTeamId,
                                                 @PathVariable Long runId) {
@@ -113,7 +113,7 @@ public class DagRunController {
 
     @PostMapping({"/teams/{teamId}/dag-runs/{runId}/nodes/{nodeId}/retry",
             "/dag-runs/{runId}/nodes/{nodeId}/retry"})
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     public ApiResponse<DagViews.RunView> retryNode(Authentication authentication,
                                                    @PathVariable(name = "teamId", required = false) Long pathTeamId,
                                                    @PathVariable Long runId,
@@ -124,7 +124,7 @@ public class DagRunController {
 
     @PostMapping({"/teams/{teamId}/dag-runs/{runId}/nodes/{nodeId}/skip",
             "/dag-runs/{runId}/nodes/{nodeId}/skip"})
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     public ApiResponse<DagViews.RunView> skipNode(Authentication authentication,
                                                   @PathVariable(name = "teamId", required = false) Long pathTeamId,
                                                   @PathVariable Long runId,
@@ -135,7 +135,7 @@ public class DagRunController {
 
     @PostMapping({"/teams/{teamId}/dag-runs/{runId}/nodes/{nodeId}/cancel",
             "/dag-runs/{runId}/nodes/{nodeId}/cancel"})
-    @RequireTeamRole(TeamRole.DEVELOPER)
+    @RequireTeamRole(TeamRole.TESTER)
     public ApiResponse<DagViews.RunView> cancelNode(Authentication authentication,
                                                     @PathVariable(name = "teamId", required = false) Long pathTeamId,
                                                     @PathVariable Long runId,

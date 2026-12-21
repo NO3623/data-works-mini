@@ -23,6 +23,13 @@ public interface SysUserMapper {
     @Select("SELECT * FROM dwm.sys_user WHERE username = #{username}")
     SysUser findByUsername(@Param("username") String username);
 
+    @Select("SELECT * FROM dwm.sys_user WHERE LOWER(username) = LOWER(#{username})")
+    SysUser findByUsernameIgnoreCase(@Param("username") String username);
+
+    @Select("SELECT * FROM dwm.sys_user WHERE display_name IS NOT NULL "
+            + "AND LOWER(TRIM(display_name)) = LOWER(#{nickname}) ORDER BY id")
+    List<SysUser> findByDisplayName(@Param("nickname") String nickname);
+
     @Select("SELECT COUNT(*) FROM dwm.sys_user WHERE username = #{username}")
     int countByUsername(@Param("username") String username);
 

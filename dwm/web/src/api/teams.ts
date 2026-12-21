@@ -36,8 +36,9 @@ export function listMembers(teamId: number): Promise<TeamMember[]> {
   return get<TeamMember[]>(`/teams/${teamId}/members`)
 }
 
-export function addMember(teamId: number, userId: number, teamRole: TeamRole): Promise<TeamMember> {
-  return post<TeamMember>(`/teams/${teamId}/members`, { userId, teamRole })
+/** 按用户昵称添加成员（未设置昵称的历史用户由后端回退按用户名匹配）。 */
+export function addMember(teamId: number, nickname: string, teamRole: TeamRole): Promise<TeamMember> {
+  return post<TeamMember>(`/teams/${teamId}/members`, { nickname, teamRole })
 }
 
 export function removeMember(teamId: number, userId: number): Promise<null> {

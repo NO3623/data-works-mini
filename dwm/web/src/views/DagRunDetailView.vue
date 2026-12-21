@@ -27,7 +27,7 @@ const dagStore = useDagStore()
 
 const teamId = computed(() => teamStore.currentTeamId ?? 0)
 const runId = computed(() => Number(route.params.runId))
-const canRun = computed(() => teamStore.can('DEVELOPER'))
+const canRun = computed(() => teamStore.can('TESTER'))
 
 const loading = ref(false)
 const errorText = ref('')

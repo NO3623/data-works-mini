@@ -35,7 +35,7 @@ class TeamAccessGuardTest {
         authenticate(new DwmPrincipal(1L, "admin", "ADMIN", "LOCAL"));
         TeamAccessGuard guard = new TeamAccessGuard(roleResolver);
 
-        assertThatCode(() -> guard.require(42L, TeamRole.OWNER)).doesNotThrowAnyException();
+        assertThatCode(() -> guard.require(42L, TeamRole.ADMIN)).doesNotThrowAnyException();
         verifyNoInteractions(roleResolver);
     }
 
@@ -60,7 +60,7 @@ class TeamAccessGuardTest {
         when(roleResolver.resolve(3L, 42L)).thenReturn(TeamRole.VIEWER);
         TeamAccessGuard guard = new TeamAccessGuard(roleResolver);
 
-        assertThatThrownBy(() -> guard.require(42L, TeamRole.OWNER))
+        assertThatThrownBy(() -> guard.require(42L, TeamRole.ADMIN))
                 .isInstanceOf(DwmException.class)
                 .satisfies(ex -> assertThat(((DwmException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.TEAM_ROLE_INSUFFICIENT));
@@ -69,10 +69,37 @@ class TeamAccessGuardTest {
     @Test
     void ownerIsAllowed() {
         authenticate(new DwmPrincipal(4L, "owner", "USER", "LOCAL"));
-        when(roleResolver.resolve(4L, 42L)).thenReturn(TeamRole.OWNER);
+        when(roleResolver.resolve(4L, 42L)).thenReturn(TeamRole.ADMIN);
         TeamAccessGuard guard = new TeamAccessGuard(roleResolver);
 
-        assertThatCode(() -> guard.require(42L, TeamRole.OWNER)).doesNotThrowAnyException();
+        assertThatCode(() -> guard.require(42L, TeamRole.ADMIN)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void testerCanExecuteButCannotManageAssets() {
+        authenticate(new DwmPrincipal(5L, "tester", "USER", "LOCAL"));
+        when(roleResolver.resolve(5L, 42L)).thenReturn(TeamRole.TESTER);
+        TeamAccessGuard guard = new TeamAccessGuard(roleResolver);
+
+        assertThatCode(() -> guard.require(42L, TeamRole.VIEWER)).doesNotThrowAnyException();
+        assertThatCode(() -> guard.require(42L, TeamRole.TESTER)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> guard.require(42L, TeamRole.DEVELOPER))
+                .isInstanceOf(DwmException.class)
+                .satisfies(ex -> assertThat(((DwmException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.TEAM_ROLE_INSUFFICIENT));
+    }
+
+    @Test
+    void developerCanManageAssetsButNotTeam() {
+        authenticate(new DwmPrincipal(6L, "developer", "USER", "LOCAL"));
+        when(roleResolver.resolve(6L, 42L)).thenReturn(TeamRole.DEVELOPER);
+        TeamAccessGuard guard = new TeamAccessGuard(roleResolver);
+
+        assertThatCode(() -> guard.require(42L, TeamRole.DEVELOPER)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> guard.require(42L, TeamRole.ADMIN))
+                .isInstanceOf(DwmException.class)
+                .satisfies(ex -> assertThat(((DwmException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.TEAM_ROLE_INSUFFICIENT));
     }
 
     private static void authenticate(DwmPrincipal principal) {

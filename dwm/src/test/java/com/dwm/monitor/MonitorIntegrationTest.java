@@ -558,7 +558,7 @@ class MonitorIntegrationTest {
         team.setName("t" + suffix);
         team.setCreatedBy(owner.getId());
         teamMapper.insert(team);
-        member(team, owner, TeamRole.OWNER);
+        member(team, owner, TeamRole.ADMIN);
         member(team, viewer, TeamRole.VIEWER);
         ClusterConnection connection = addConnection(team, owner, "c" + suffix, "hive");
         return new Fixture(owner, viewer, outsider, admin,

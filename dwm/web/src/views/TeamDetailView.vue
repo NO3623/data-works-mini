@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { TeamRole } from '@/types/api'
+import type { TeamMember, TeamRole } from '@/types/api'
 import { useTeamStore } from '@/stores/team'
 import { useUserStore } from '@/stores/user'
 import { describeError } from '@/utils/http'
@@ -22,17 +22,18 @@ const editForm = reactive({ name: '', description: '' })
 const addVisible = ref(false)
 const addSaving = ref(false)
 const addError = ref('')
-const addForm = reactive({ userId: '', teamRole: 'VIEWER' as TeamRole })
+const addForm = reactive({ nickname: '', teamRole: 'VIEWER' as TeamRole })
 
 const pauseLoading = ref(false)
 const roleSavingId = ref<number | null>(null)
 const removingId = ref<number | null>(null)
 
 const team = computed(() => teamStore.currentTeam)
-const canManage = computed(() => teamStore.can('OWNER'))
+const canManage = computed(() => teamStore.can('ADMIN'))
 const canView = computed(() => teamStore.can('VIEWER'))
+const adminCount = computed(() => teamStore.members.filter((member) => member.teamRole === 'ADMIN').length)
 
-const roleOptions: TeamRole[] = ['OWNER', 'DEVELOPER', 'VIEWER']
+const roleOptions: TeamRole[] = ['ADMIN', 'DEVELOPER', 'TESTER', 'VIEWER']
 
 const guideLead = computed(
   () =>
@@ -43,15 +44,19 @@ const guideLead = computed(
 const guidePoints = [
   {
     term: '管理权限',
-    desc: '仅团队所有者（OWNER）或平台 ADMIN 可以修改团队信息、暂停/恢复团队及管理成员。',
+    desc: '仅团队管理员（ADMIN）或平台管理员可以修改团队信息、暂停/恢复团队及管理成员。',
   },
   {
     term: '添加成员',
-    desc: '成员以 userId 关联；后端未提供按用户名搜索用户的接口（用户管理接口仅平台 ADMIN 可访问），因此按用户 ID 添加，添加后角色缓存立即刷新。',
+    desc: '按已注册用户的昵称添加成员（未设置昵称的历史用户可用用户名匹配）；多个用户昵称相同时会提示重名。添加后角色缓存立即刷新。',
   },
   {
     term: '角色说明',
-    desc: 'OWNER：管理团队与全部资源；DEVELOPER：创建/编辑资产与提交执行；VIEWER：只读查看。',
+    desc: '管理员：管理团队、连接与成员，拥有全部权限；开发人员：创建/编辑项目资产、脚本与作业 DAG 并提交执行；测试人员：可提交执行/采样、触发与重跑作业 DAG，不能编辑资产；只读人员：仅查看。',
+  },
+  {
+    term: '唯一管理员保护',
+    desc: '团队至少保留一名管理员；当团队仅有一名管理员时，不能将其改为其他角色，也不能将其移出团队。',
   },
   {
     term: '暂停行为',
@@ -77,6 +82,17 @@ async function reload(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+function memberLabel(member: Pick<TeamMember, 'nickname' | 'username' | 'userId'>): string {
+  const nickname = member.nickname?.trim()
+  if (nickname) return nickname
+  if (member.username) return member.username
+  return `用户 #${member.userId}`
+}
+
+function isSoleAdmin(member: Pick<TeamMember, 'teamRole'>): boolean {
+  return member.teamRole === 'ADMIN' && adminCount.value <= 1
 }
 
 function openEdit(): void {
@@ -132,7 +148,7 @@ async function togglePause(): Promise<void> {
 }
 
 function openAddMember(): void {
-  addForm.userId = ''
+  addForm.nickname = ''
   addForm.teamRole = 'VIEWER'
   addError.value = ''
   addVisible.value = true
@@ -140,20 +156,16 @@ function openAddMember(): void {
 
 async function submitAddMember(): Promise<void> {
   addError.value = ''
-  const userId = Number(addForm.userId)
-  if (!Number.isInteger(userId) || userId <= 0) {
-    addError.value = '请输入有效的用户 ID（正整数）'
-    return
-  }
-  if (teamStore.members.some((member) => member.userId === userId)) {
-    addError.value = '该用户已是团队成员'
+  const nickname = addForm.nickname.trim()
+  if (!nickname) {
+    addError.value = '请输入用户昵称'
     return
   }
   addSaving.value = true
   try {
-    await teamStore.addMember(userId, addForm.teamRole)
+    await teamStore.addMember(nickname, addForm.teamRole)
     addVisible.value = false
-    ElMessage.success(`已添加用户 #${userId} 为 ${roleLabel(addForm.teamRole)}`)
+    ElMessage.success(`已添加用户「${nickname}」为 ${roleLabel(addForm.teamRole)}`)
   } catch (error) {
     addError.value = describeError(error)
   } finally {
@@ -161,11 +173,17 @@ async function submitAddMember(): Promise<void> {
   }
 }
 
-async function changeRole(userId: number, role: TeamRole): Promise<void> {
-  roleSavingId.value = userId
+async function changeRole(member: TeamMember, role: TeamRole): Promise<void> {
+  if (role === member.teamRole) return
+  if (member.teamRole === 'ADMIN' && role !== 'ADMIN' && adminCount.value <= 1) {
+    ElMessage.warning('团队至少需要保留一名管理员，不能将唯一的管理员改为其他角色')
+    await teamStore.refreshMembers().catch(() => undefined)
+    return
+  }
+  roleSavingId.value = member.userId
   try {
-    await teamStore.changeMemberRole(userId, role)
-    ElMessage.success(`用户 #${userId} 角色已更新为 ${roleLabel(role)}`)
+    await teamStore.changeMemberRole(member.userId, role)
+    ElMessage.success(`用户「${memberLabel(member)}」角色已更新为 ${roleLabel(role)}`)
   } catch (error) {
     ElMessage.error(describeError(error))
     await teamStore.refreshMembers().catch(() => undefined)
@@ -174,9 +192,14 @@ async function changeRole(userId: number, role: TeamRole): Promise<void> {
   }
 }
 
-async function removeMember(userId: number): Promise<void> {
+async function removeMember(member: TeamMember): Promise<void> {
+  if (isSoleAdmin(member)) {
+    ElMessage.warning('团队至少需要保留一名管理员，不能移除唯一的管理员')
+    return
+  }
+  const label = memberLabel(member)
   try {
-    await ElMessageBox.confirm(`确认将用户 #${userId} 移出团队？移出后该用户将无法访问本团队资源。`, '移除成员', {
+    await ElMessageBox.confirm(`确认将用户「${label}」移出团队？移出后该用户将无法访问本团队资源。`, '移除成员', {
       confirmButtonText: '确认移除',
       cancelButtonText: '取消',
       type: 'warning',
@@ -184,12 +207,13 @@ async function removeMember(userId: number): Promise<void> {
   } catch {
     return
   }
-  removingId.value = userId
+  removingId.value = member.userId
   try {
-    await teamStore.removeMember(userId)
-    ElMessage.success(`已移除用户 #${userId}`)
+    await teamStore.removeMember(member.userId)
+    ElMessage.success(`已移除用户「${label}」`)
   } catch (error) {
     ElMessage.error(describeError(error))
+    await teamStore.refreshMembers().catch(() => undefined)
   } finally {
     removingId.value = null
   }
@@ -231,8 +255,8 @@ async function removeMember(userId: number): Promise<void> {
         团队当前处于暂停状态：排队中的任务不会被派发（等待原因显示为「团队已暂停」），已运行的任务不受影响。
       </div>
       <div v-if="!canManage" class="hint-box info">
-        仅团队所有者（OWNER）或平台 ADMIN 可以修改团队信息、暂停/恢复团队及管理成员；当前你的有效角色为
-        {{ userStore.isAdmin ? '平台 ADMIN（视同 OWNER）' : roleLabel(teamStore.currentRole) }}。
+        仅团队管理员（ADMIN）或平台 ADMIN 可以修改团队信息、暂停/恢复团队及管理成员；当前你的有效角色为
+        {{ userStore.isAdmin ? '平台 ADMIN（视同管理员）' : roleLabel(teamStore.currentRole) }}。
       </div>
 
       <div class="split-2">
@@ -256,45 +280,54 @@ async function removeMember(userId: number): Promise<void> {
         <div class="panel">
           <div class="panel-title">
             <span>成员列表 <span class="sub">共 {{ teamStore.members.length }} 人</span></span>
-            <el-button v-if="canManage" type="primary" size="small" @click="openAddMember">按用户 ID 添加成员</el-button>
+            <el-button v-if="canManage" type="primary" size="small" @click="openAddMember">添加成员</el-button>
           </div>
           <el-table :data="teamStore.members" size="small" border :empty-text="loading ? '加载中…' : '暂无成员'">
-            <el-table-column prop="userId" label="用户 ID" width="100" />
-            <el-table-column label="用户名" min-width="110">
+            <el-table-column prop="userId" label="用户 ID" width="78" />
+            <el-table-column label="用户名" min-width="120">
               <template #default="scope">
-                <span v-if="scope.row.userId === userStore.userId">{{ userStore.username }}（我）</span>
-                <span v-else class="muted">—</span>
+                <span>{{ scope.row.username || '—' }}{{ scope.row.userId === userStore.userId ? '（我）' : '' }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="团队角色" min-width="180">
+            <el-table-column label="昵称" min-width="110">
+              <template #default="scope">
+                <span :class="{ muted: !scope.row.nickname }">{{ scope.row.nickname || '—' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="团队角色" min-width="160">
               <template #default="scope">
                 <el-select
                   v-if="canManage"
                   :model-value="scope.row.teamRole"
                   size="small"
                   :loading="roleSavingId === scope.row.userId"
-                  style="width: 150px"
-                  @change="(value: TeamRole) => changeRole(scope.row.userId, value)"
+                  :disabled="isSoleAdmin(scope.row)"
+                  style="width: 132px"
+                  @change="(value: TeamRole) => changeRole(scope.row, value)"
                 >
                   <el-option v-for="role in roleOptions" :key="role" :label="roleLabel(role)" :value="role" />
                 </el-select>
                 <span v-else>{{ roleLabel(scope.row.teamRole) }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="90" v-if="canManage">
+            <el-table-column label="操作" width="78" v-if="canManage">
               <template #default="scope">
                 <el-button
                   type="danger"
                   link
                   size="small"
+                  :disabled="isSoleAdmin(scope.row)"
                   :loading="removingId === scope.row.userId"
-                  @click="removeMember(scope.row.userId)"
+                  @click="removeMember(scope.row)"
                 >
                   移除
                 </el-button>
               </template>
             </el-table-column>
           </el-table>
+          <div v-if="adminCount <= 1" class="muted sole-admin-tip">
+            当前仅有一名管理员：该管理员不能被降级或移除；请先添加另一名管理员后再调整。
+          </div>
         </div>
       </div>
     </template>
@@ -317,19 +350,26 @@ async function removeMember(userId: number): Promise<void> {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="addVisible" title="添加团队成员" width="460px" :close-on-click-modal="false">
+    <el-dialog v-model="addVisible" title="添加团队成员" width="480px" :close-on-click-modal="false">
       <div class="dialog-guide">
-        <strong>按用户 ID 添加：</strong>后端未提供按用户名搜索用户的接口；添加后该用户立即获得对应团队角色。
+        <strong>按用户昵称添加：</strong>填写已注册用户的昵称（未设置昵称的历史用户可用用户名）；同一昵称存在多个用户时会提示重名。添加后该用户立即获得对应团队角色。
         <ul>
-          <li><strong>OWNER</strong>：管理团队与全部资源</li>
-          <li><strong>DEVELOPER</strong>：创建/编辑资产与提交执行</li>
-          <li><strong>VIEWER</strong>：只读查看</li>
+          <li><strong>管理员</strong>：管理团队、连接与成员，拥有全部权限</li>
+          <li><strong>开发人员</strong>：创建/编辑项目资产、脚本与作业 DAG，提交执行</li>
+          <li><strong>测试人员</strong>：提交执行/采样、触发与重跑作业 DAG，不能编辑资产</li>
+          <li><strong>只读人员</strong>：只读查看</li>
         </ul>
       </div>
       <form class="dialog-form" @submit.prevent="submitAddMember">
         <label class="field">
-          <span>用户 ID <em>*</em></span>
-          <el-input v-model="addForm.userId" placeholder="请输入已注册用户的数字 ID" />
+          <span>用户昵称 <em>*</em></span>
+          <el-input
+            v-model="addForm.nickname"
+            placeholder="请输入已注册用户的昵称，例如：张三"
+            maxlength="128"
+            clearable
+            @keyup.enter="submitAddMember"
+          />
         </label>
         <label class="field">
           <span>团队角色 <em>*</em></span>
@@ -355,7 +395,13 @@ async function removeMember(userId: number): Promise<void> {
 }
 
 .field em {
-  color: #b42318;
+  color: var(--dwm-primary);
   font-style: normal;
+}
+
+.sole-admin-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.55;
 }
 </style>

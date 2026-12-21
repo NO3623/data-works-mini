@@ -146,7 +146,7 @@
 | 2 | Playwright E2E 主链路：登录/改密 → 团队切换 → 建连接/测试 → 项目/代码库 → 脚本执行（READ 与 WRITE 取消提示）→ DAG 触发/暂停恢复/重跑 → catalog 浏览/采样 → monitor/运维申请审计 | testing-expert（Tessa）/ frontend-dev | P0 | 下一次迭代 |
 | 3 | 架构师冻结契约：确认 `HIVE_UNAVAILABLE(503)`、`OPS_CONFIRM_REQUIRED(400)`、MANUAL 重跑范围、取消/失败聚合边界、`dag.max_parallel`/`timeout_sec` 口径，并回写 dev-guide §9/§14.1 | architect（Archi） | P1 | 1 周内 |
 | 4 | 在真实 HS2（127.0.0.1:10002 JMX）验证 `HttpHs2HeapProbe` 字段解析；若协议不符修复解析并用现有状态机测试回归 | backend-dev / SRE | P1 | 1 周内 |
-| 5 | 补齐契约偏差项：团队级执行策略接口、用户搜索（至少 OWNER 可用）、脚本删除、代码库 `includeDeleted`、表元数据/样例刷新真实实现（或确认二期） | backend-dev + architect | P1 | 下个迭代 |
+| 5 | 补齐契约偏差项：团队级执行策略接口、用户搜索（至少 ADMIN 可用）、脚本删除、代码库 `includeDeleted`、表元数据/样例刷新真实实现（或确认二期） | backend-dev + architect | P1 | 下个迭代 |
 | 6 | 针对真实 PG 补一条“并发双击触发 DAG → 409 `DAG_RUN_ACTIVE` 且仅 1 个运行”的集成测试，并评估生产 `executionTaskExecutor` 是否需要界队列 | testing-expert / backend-dev | P1 | 下次回归 |
 | 7 | 构建部署优化：Element Plus 按需引入、`web/dist` 产物纳入 CI 构建、导出 OpenAPI 并 lint（不得含 cron/schedule） | frontend-dev / SRE | P2 | 发布前 |
 

@@ -26,7 +26,7 @@ const teamStore = useTeamStore()
 const teamId = computed(() => teamStore.currentTeamId ?? 0)
 const repositoryId = computed(() => Number(route.params.repositoryId))
 const canEdit = computed(() => teamStore.can('DEVELOPER'))
-const canRun = computed(() => teamStore.can('DEVELOPER'))
+const canRun = computed(() => teamStore.can('TESTER'))
 
 const projectId = ref<number | null>(null)
 const repository = ref<Repository | null>(null)

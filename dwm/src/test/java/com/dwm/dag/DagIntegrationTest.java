@@ -775,7 +775,7 @@ class DagIntegrationTest {
         team.setName("t" + suffix);
         team.setCreatedBy(owner.getId());
         teamMapper.insert(team);
-        member(team, owner, TeamRole.OWNER);
+        member(team, owner, TeamRole.ADMIN);
         Project project = new Project();
         project.setTeamId(team.getId());
         project.setCode("p" + suffix);

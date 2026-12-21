@@ -20,6 +20,10 @@ public interface TeamMapper {
     @Select("SELECT * FROM dwm.team WHERE id = #{id}")
     Team findById(@Param("id") Long id);
 
+    /** 行锁：串行化同一团队内的成员/角色变更，保证“至少保留一名管理员”检查不被并发绕过。 */
+    @Select("SELECT * FROM dwm.team WHERE id = #{id} FOR UPDATE")
+    Team lockById(@Param("id") Long id);
+
     @Select("SELECT COUNT(*) FROM dwm.team WHERE code = #{code}")
     int countByCode(@Param("code") String code);
 

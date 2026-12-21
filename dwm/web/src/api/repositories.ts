@@ -46,7 +46,7 @@ export function deleteRepository(teamId: number, projectId: number, repositoryId
   return del<null>(`${repoBase(teamId, projectId)}/${repositoryId}`)
 }
 
-/** 强制删除（仅 OWNER，物理删除平台记录）；审计已记录。 */
+/** 强制删除（仅 ADMIN，物理删除平台记录）；审计已记录。 */
 export function forceDeleteRepository(teamId: number, projectId: number, repositoryId: number): Promise<null> {
   return del<null>(`${repoBase(teamId, projectId)}/${repositoryId}/force`)
 }

@@ -24,7 +24,7 @@ const teamStore = useTeamStore()
 
 const teamId = computed(() => teamStore.currentTeamId ?? 0)
 const taskId = computed(() => Number(route.params.taskId))
-const canRun = computed(() => teamStore.can('DEVELOPER'))
+const canRun = computed(() => teamStore.can('TESTER'))
 
 const task = ref<TaskView | null>(null)
 const loading = ref(false)

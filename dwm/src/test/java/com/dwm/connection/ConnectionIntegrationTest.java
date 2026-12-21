@@ -157,7 +157,7 @@ class ConnectionIntegrationTest {
         String suffix = uuid();
         SysUser owner = createUser("reowner-" + suffix, "USER");
         Team team = createTeam("reteam" + suffix, owner.getId());
-        addMember(team.getId(), owner.getId(), TeamRole.OWNER);
+        addMember(team.getId(), owner.getId(), TeamRole.ADMIN);
         ClusterConnection legacy = createConnection(team.getId(), owner.getId(), "reconn-" + suffix, 1, "Plain@123");
         SysUser admin = userMapper.findByUsername("admin");
         int totalConnectionsBefore = connectionMapper.findAll().size();

@@ -68,7 +68,7 @@ public class ClusterConnectionService {
     @Transactional
     public ConnectionResponse create(DwmPrincipal principal, Long teamId,
                                      ConnectionRequests.CreateConnectionRequest request) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         ensureWritable();
         JdbcUrlValidator.ValidatedUrl validated = urlValidator.validate(request.jdbcUrl());
         urlValidator.validateExtraParams(request.extraParams());
@@ -99,7 +99,7 @@ public class ClusterConnectionService {
     @Transactional
     public ConnectionResponse update(DwmPrincipal principal, Long teamId, Long connectionId,
                                      ConnectionRequests.UpdateConnectionRequest request) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         ensureWritable();
         ClusterConnection existing = requireConnection(teamId, connectionId);
         JdbcUrlValidator.ValidatedUrl validated = urlValidator.validate(request.jdbcUrl());
@@ -132,7 +132,7 @@ public class ClusterConnectionService {
 
     @Transactional
     public void delete(DwmPrincipal principal, Long teamId, Long connectionId) {
-        accessGuard.require(teamId, TeamRole.OWNER);
+        accessGuard.require(teamId, TeamRole.ADMIN);
         requireConnection(teamId, connectionId);
         mapper.delete(connectionId);
         events.publishEvent(new ConnectionChangedEvent(connectionId));
