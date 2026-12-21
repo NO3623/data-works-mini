@@ -13,7 +13,7 @@ spring:
   application:
     name: dwm-server
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://dwm-postgres:5432/dwm}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://dwm-postgres:5432/dwm?stringtype=unspecified}
     username: ${SPRING_DATASOURCE_USERNAME:dwm}
     password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver

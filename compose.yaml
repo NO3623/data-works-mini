@@ -4,6 +4,11 @@ services:
     # 若本机可直连 Docker Hub，可改回 apache/hive:3.1.3
     image: dockerproxy.net/apache/hive:3.1.3
     container_name: hive-minicluster
+    # 仅本地测试环境：异常退出后自动重启（手动 stop 后不重启）
+    restart: unless-stopped
+    # 容器内存上限 3G：为 JVM 堆 -Xmx2G 留出 metaspace/栈/堆外内存余量，
+    # 防止 Hive 与同机其它容器争抢内存导致整机 OOM。
+    mem_limit: 3G
     # 仅本地测试：以 root 运行，规避镜像默认非 root 用户 hive 在 /opt/hive/data 上的属主/权限问题
     # （HIVE-27792），以及 Windows 绑定挂载的 uid 映射问题。生产/共享环境不要这样用。
     user: "0:0"
@@ -27,8 +32,9 @@ services:
       # 导致 MR 本地模式报 NoClassDefFoundError: org/apache/hadoop/metrics/Updater。
       # 指向不存在的目录即可让 Tez 的 jar 不进入 classpath。
       TEZ_HOME: /opt/tez-off
-      # 需要更大堆内存时取消注释（JVM 以最后一个 -Xmx 为准）：
-      # SERVICE_OPTS: "-Xmx2G"
+      # HiveServer2 堆内存上限 2G（JVM 以最后一个 -Xmx 为准）。
+      # 配合上方 mem_limit: 3G，为 metaspace/线程栈/堆外留出余量。
+      SERVICE_OPTS: "-Xmx2G"
     ports:
       - "127.0.0.1:10000:10000"   # HiveServer2 JDBC (Thrift)
       - "127.0.0.1:10002:10002"   # HiveServer2 Web UI
@@ -45,6 +51,12 @@ services:
       timeout: 10s
       retries: 20
       start_period: 90s
+    # 日志轮转：单文件 10MB、最多 5 个，避免长期运行后日志把磁盘写满
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 volumes:
   hive-data:

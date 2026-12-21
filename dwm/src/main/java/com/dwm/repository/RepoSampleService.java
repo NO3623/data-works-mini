@@ -60,6 +60,7 @@ public class RepoSampleService {
         return mapper.findByRepository(repositoryId);
     }
 
+    @Transactional
     public RepoTableMetaService.RefreshResult refresh(Long teamId, Long projectId,
                                                       Long repositoryId, Long sampleId) {
         accessGuard.require(teamId, TeamRole.DEVELOPER);

@@ -4,7 +4,9 @@ dwm 是现有 Hive minicluster（`g:/opencode/mini-cluster`）的外围配置平
 
 > **当前状态（阶段 1–8 已实现）**：M1–M8 的 MVP 后端能力（Spring Boot 3.2.5 / JDK 17）与 Vue 3 前端已落地；`mvn -B test` 当前 27 个测试类、130 项测试通过（H2 内存库，PostgreSQL 模式）。**不实现 cron 定时调度**（无相关表、无 `/schedules*` 接口、无 cron 字段），只做执行前依赖 DAG。
 >
-> 仍待补齐/验证的事项见 [§10 已知局限、待复核项与未批准改动](#10-已知局限待复核项与未批准改动)（例如：未在真实 PostgreSQL 上执行 Flyway V1–V6、未做浏览器 E2E、Hive 集成测试与 SSO 对接为后续）。
+> 真实环境验证已补齐（2026-12-21）：真实 PostgreSQL 16 上 Flyway `V1/V2/V4/V5/V6` 全部成功；dwm compose 栈（postgres/server/web）冒烟通过；真实 Hive 3.1.3 上的执行/DAG/catalog/探活/HS2 堆探针（JMX 10002 实测 used/max 与平台返回一致）/运维留痕验证通过；Playwright 浏览器 E2E 位于 `web/e2e/`（15/15 通过）。验证中发现并修复了 6 个仅在真实 PG/Hive/Java 17 路径暴露的缺陷（JDBC JSONB、驱动加载器、事务与审计等）。
+>
+> 仍未闭环的事项见 [§10 已知局限、待复核项与未批准改动](#10-已知局限待复核项与未批准改动)（例如：Docker Desktop 内存仍为 4 CPU / 5.7 GiB、执行并发仍为出厂 1、浏览器 E2E 有 3 项 Low 级文案/错误码待改进、SSO 仅扩展点）。
 
 ## 目录
 
@@ -480,10 +482,11 @@ docker compose ps
   - **Flyway 关闭**，由 `test-schema.sql` 通过 `spring.sql.init` 建结构；
   - `dwm.scheduler.enabled=false` 关闭后台派发/探活调度（测试内手动触发）；
   - Hive 驱动路径指向不存在的 `parser-not-installed.jar`，故意走 `LEXICAL_FALLBACK` 词法解析；主密钥为固定测试值。
-- **已知测试局限（如实反映）**：
-  - 未在真实 PostgreSQL 16 上执行 Flyway `V1/V2/V4/V5/V6`，迁移脚本正确性需在真实库验证；
-  - 未做浏览器 E2E（Playwright）；
-  - 未做真实 HS2 / 独立 `hive-it` 容器的 Hive 集成测试（列为可选后续）；
+- **真实环境验证（2026-12-21 已执行）**：
+  - 真实 PostgreSQL 16 + Flyway `V1/V2/V4/V5/V6` 已在 compose 栈验证通过（`flyway_schema_history` 全部 success，关键 CHECK 约束与部分唯一索引 `uq_dag_run_active_one` 等存在）；
+  - 浏览器 E2E 位于 `web/e2e/`（Playwright，独立工程，`cd web/e2e && npm install && npx playwright install chromium && npx playwright test`；本机默认 CDN 不可达时用 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`；测试对象为已运行的 `http://127.0.0.1:8080`，不 mock API）。2026-12-21 在真实栈上 15/15 通过；
+  - 真实 Hive 3.1.3（`hive-minicluster`，HS2 10000 / Web UI JMX 10002）上的 `SELECT`/`CREATE DATABASE`/`CREATE TABLE`/`INSERT OVERWRITE`、DAG 两节点运行、catalog 元数据与采样、JDBC 探活、HS2 堆压力采集均已通过 API 冒烟验证；
+  - 真实 HS2 上的 Hive 集成测试尚未纳入 `mvn verify -Pit` 自动化（当前以 compose 冒烟 + E2E 覆盖，列为后续）；
   - 未计算/校验开发文档 §11 的覆盖率目标。
 
 ---
@@ -525,19 +528,20 @@ docker compose ps
 - DAG 深度按“最长依赖链节点数”定义，待确认。
 - `clusterRef` 提取规则（`jdbcUrl` 省略端口时是否补 `10000`）待确认。
 - 无前缀库的归属（提案：公共只读库，所有团队可 `SELECT`、禁止写）待产品确认。
-- HS2 堆压力 JMX 探针（默认端口 10002）与阈值 0.75/0.90、5 分钟持续时间需在真实 HS2 上验证。
+- HS2 堆压力 JMX 探针（默认端口 10002）已在真实 HS2 上验证（`heapUsed/heapMax/ratio` 与 `http://<host>:10002/jmx?qry=java.lang:type=Memory` 一致，level 随阈值变化）；阈值 0.75/0.90 与 5 分钟持续时间的时间推进由单测覆盖，真实环境未做长时间压测。
+- 当前网络环境下容器内 `docker compose build`（Maven 下载依赖）很慢；冒烟时采用“宿主机 `mvn -B -DskipTests package` 预构建 jar + 本地镜像”方式（未改 `Dockerfile`）。标准 `docker compose up -d --build` 需保证容器内可访问 Maven 仓库。
+- 浏览器 E2E 发现的 3 项 Low 级问题待改进：登录失败与运维成功提示文案重复；Hive SQL 语义/编译错误被记为 `INTERNAL_ERROR`（原始报错保留）。
 - CSRF 实现为 `GET /auth/csrf` 返回 `headerName` + `token`（`HttpSessionCsrfTokenRepository`），与开发文档 §10.2 “Cookie `XSRF-TOKEN`”写法不同，以实现为准，文档待同步。
 - SSO 开关相关规则（强制关闭注册、保留本地管理员）在启用 `sso-enabled` 后需补集成验证。
 - 开发文档 §14.1 其余复核项（Hive ParseDriver 覆盖率、Hikari 池大小 4 的应用内稳定性、测试断言口径等）仍未闭环。
 
-### 10.4 未批准改动清单（不得擅自实施）
+### 10.4 Hive compose 四项改进（已批准并已执行）
 
-以下均为开发文档 §14.2 针对**现有 Hive compose** 的建议项，状态仍是**未批准**，dwm 未做任何改动：
+开发文档 §14.2 针对现有 Hive compose 的四项改进已获用户批准，并于 2026-12-18 在根 `compose.yaml` 落地并重建验证（命名卷 `hive-data` 保留，Data 基线一致）：
 
-- `SERVICE_OPTS: "-Xmx2G"`（并发 3 的内存前提）
-- `mem_limit: 3G`
+- `SERVICE_OPTS: "-Xmx2G"`（JMX HeapMax 由约 0.97 GiB 升至约 1.78 GiB，JDK8 ParallelGC 预留后的 2G 堆）
+- `mem_limit: 3G`（`docker inspect` HostConfig.Memory = 3221225472）
 - `restart: unless-stopped`
-- 日志轮转 `max-size: 10m, max-file: 5`
-- Docker Desktop 内存调到 7–8 GB
+- 日志轮转 `json-file`，`max-size: 10m`、`max-file: 5`
 
-未批准前按并发 1 运行；本机建议值 2 或 3 仅在批准且压测通过后由管理员显式调整（`DWM_EXECUTION_MAX_CONCURRENT`）。
+尚未执行：**Docker Desktop 内存调到 7–8 GB**（宿主机设置，需在 Docker Desktop → Settings → Resources 手动调整；当时实测 VM 为 4 CPU / 约 5.7 GiB）。执行并发仍保持出厂默认 `DWM_EXECUTION_MAX_CONCURRENT=1`；并发 2/3 需在宿主机内存扩容并完成 30 分钟并发压测后由管理员显式调整。

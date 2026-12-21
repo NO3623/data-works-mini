@@ -10,8 +10,9 @@ import java.nio.file.Path;
 import java.sql.Driver;
 
 /**
- * Shared parent-null classloader for the standalone Hive JDBC jar.
- * Isolating the jar keeps its bundled slf4j provider away from the application Logback.
+ * Shared isolated classloader for the standalone Hive JDBC jar.
+ * The platform classloader parent exposes JDK modules (java.sql etc.) while keeping
+ * application classes and the bundled slf4j provider away from the application Logback.
  */
 @Component
 public class HiveDriverLoader {
@@ -39,7 +40,8 @@ public class HiveDriverLoader {
                 if (!Files.isRegularFile(jar)) {
                     throw new IllegalStateException("Hive JDBC driver jar not found: " + jar);
                 }
-                isolatedLoader = new URLClassLoader(new URL[]{jar.toUri().toURL()}, null);
+                isolatedLoader = new URLClassLoader(new URL[]{jar.toUri().toURL()},
+                        ClassLoader.getPlatformClassLoader());
             }
             return isolatedLoader;
         }

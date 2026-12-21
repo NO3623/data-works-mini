@@ -543,6 +543,11 @@ public class DagRunCoordinator {
                     continue;
                 }
             } else {
+                // A fast task can reach a terminal state between polls; carry its real start time over.
+                if (node.getStartedAt() == null && task.getStartedAt() != null) {
+                    node.setStartedAt(task.getStartedAt());
+                    changed = true;
+                }
                 node.setFinishedAt(task.getFinishedAt() != null ? task.getFinishedAt() : now);
                 node.setError(mapped.error());
                 node.setSkipReason(null);

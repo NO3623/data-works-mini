@@ -1,0 +1,15 @@
+{
+  "name": "dwm-web-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "dwm 平台浏览器端到端（Playwright）测试工程：直接针对已运行的 8080 前端站点，不 mock API",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:report": "playwright show-report playwright-report",
+    "install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

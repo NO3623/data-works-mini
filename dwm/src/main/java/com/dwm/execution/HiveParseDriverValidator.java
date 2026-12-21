@@ -17,7 +17,8 @@ import java.util.Locale;
 /**
  * Optional Hive ParseDriver syntax check.
  *
- * <p>The driver jar is loaded in an isolated parent-null classloader so its bundled
+ * <p>The driver jar is loaded in an isolated classloader (platform parent, so JDK modules
+ * such as java.sql are visible but application classes are not) so its bundled
  * slf4j/logging stack cannot collide with the application's Logback. If the jar is
  * absent or the parser cannot be invoked reliably, callers must fall back to the
  * conservative lexical parser. A real parse failure is fail-closed: callers reject
@@ -87,7 +88,8 @@ public class HiveParseDriverValidator {
                 if (!Files.isRegularFile(jar)) {
                     throw new IllegalStateException("Hive JDBC driver jar not found: " + jar);
                 }
-                isolatedLoader = new URLClassLoader(new URL[]{jar.toUri().toURL()}, null);
+                isolatedLoader = new URLClassLoader(new URL[]{jar.toUri().toURL()},
+                        ClassLoader.getPlatformClassLoader());
             }
             return isolatedLoader;
         }

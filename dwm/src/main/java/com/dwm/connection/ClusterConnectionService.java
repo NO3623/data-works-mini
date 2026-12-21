@@ -140,6 +140,7 @@ public class ClusterConnectionService {
                 String.valueOf(connectionId), "INFO", Map.of());
     }
 
+    @Transactional
     public boolean test(DwmPrincipal principal, Long teamId, Long connectionId) {
         accessGuard.require(teamId, TeamRole.VIEWER);
         ClusterConnection connection = requireConnection(teamId, connectionId);

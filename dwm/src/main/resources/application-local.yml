@@ -3,7 +3,7 @@ spring:
     activate:
       on-profile: local
   datasource:
-    url: ${LOCAL_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:5432/dwm}
+    url: ${LOCAL_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:5432/dwm?stringtype=unspecified}
     username: ${POSTGRES_USER:dwm}
     password: ${POSTGRES_PASSWORD:}
   flyway:

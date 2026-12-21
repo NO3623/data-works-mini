@@ -223,12 +223,12 @@ public class ExecutionService {
 
         if (parsed.dropDatabaseCascade()) {
             if (!submission.confirmDanger()) {
-                auditService.record(submission.teamId(), "DDL_CONFIRM_REQUIRED", "execution", null,
+                auditService.recordIndependent(submission.teamId(), "DDL_CONFIRM_REQUIRED", "execution", null,
                         "WARN", Map.of("errorCode", ErrorCode.DDL_CONFIRM_REQUIRED.name()));
                 throw new DwmException(ErrorCode.DDL_CONFIRM_REQUIRED, "DROP DATABASE ... CASCADE 需要 confirm=true");
             }
             if (!submission.platformAdmin()) {
-                auditService.record(submission.teamId(), "DANGEROUS_DDL_DENIED", "execution", null,
+                auditService.recordIndependent(submission.teamId(), "DANGEROUS_DDL_DENIED", "execution", null,
                         "WARN", Map.of("errorCode", ErrorCode.FORBIDDEN.name()));
                 throw new DwmException(ErrorCode.FORBIDDEN, "危险 DDL 仅平台 ADMIN 可执行");
             }
@@ -518,7 +518,7 @@ public class ExecutionService {
                 && code != ErrorCode.UNQUALIFIED_TABLE) {
             return;
         }
-        auditService.record(teamId, "CROSS_TEAM_ACCESS_DENIED", "execution", null, "WARN",
+        auditService.recordIndependent(teamId, "CROSS_TEAM_ACCESS_DENIED", "execution", null, "WARN",
                 Map.of("errorCode", code.name(), "phase", "PARSE"));
     }
 
