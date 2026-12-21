@@ -6,7 +6,7 @@ dwm 是现有 Hive minicluster（`g:/opencode/mini-cluster`）的外围配置平
 >
 > 真实环境验证已补齐（2026-12-21）：真实 PostgreSQL 16 上 Flyway `V1/V2/V4/V5/V6` 全部成功；dwm compose 栈（postgres/server/web）冒烟通过；真实 Hive 3.1.3 上的执行/DAG/catalog/探活/HS2 堆探针（JMX 10002 实测 used/max 与平台返回一致）/运维留痕验证通过；Playwright 浏览器 E2E 位于 `web/e2e/`（15/15 通过）。验证中发现并修复了 6 个仅在真实 PG/Hive/Java 17 路径暴露的缺陷（JDBC JSONB、驱动加载器、事务与审计等）。
 >
-> 仍未闭环的事项见 [§10 已知局限、待复核项与未批准改动](#10-已知局限待复核项与未批准改动)（例如：Docker Desktop 内存仍为 4 CPU / 5.7 GiB、执行并发仍为出厂 1、浏览器 E2E 有 3 项 Low 级文案/错误码待改进、SSO 仅扩展点）。
+> 仍未闭环的事项见 [§10 已知局限、待复核项与未批准改动](#10-已知局限待复核项与未批准改动)（例如：Docker Desktop 内存已由用户调整为 4 CPU / 7.76 GiB，但 2026-12-21 的 30 分钟并发 3 压测未通过——Hive 容器两次触及 3 GiB 内存上限并重启，执行并发已恢复为出厂 1，详见 `../deliverables/engineering-assurance/load-test-dwm-2026-12-21.md`；浏览器 E2E 有 3 项 Low 级文案/错误码待改进、SSO 仅扩展点）。
 
 ## 目录
 
@@ -487,6 +487,7 @@ docker compose ps
   - 浏览器 E2E 位于 `web/e2e/`（Playwright，独立工程，`cd web/e2e && npm install && npx playwright install chromium && npx playwright test`；本机默认 CDN 不可达时用 `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`；测试对象为已运行的 `http://127.0.0.1:8080`，不 mock API）。2026-12-21 在真实栈上 15/15 通过；
   - 真实 Hive 3.1.3（`hive-minicluster`，HS2 10000 / Web UI JMX 10002）上的 `SELECT`/`CREATE DATABASE`/`CREATE TABLE`/`INSERT OVERWRITE`、DAG 两节点运行、catalog 元数据与采样、JDBC 探活、HS2 堆压力采集均已通过 API 冒烟验证；
   - 真实 HS2 上的 Hive 集成测试尚未纳入 `mvn verify -Pit` 自动化（当前以 compose 冒烟 + E2E 覆盖，列为后续）；
+  - 30 分钟并发压测（2026-12-21，Docker 4 CPU / 7.76 GiB，`DWM_EXECUTION_MAX_CONCURRENT=3`）：写互斥验证通过（并发 3 下同时 1 个写任务持锁、3 个写全部串行成功）；只读浸泡 78 批 / 234 条查询中 228 成功、6 失败，原因为 `hive-minicluster` 两次触及 3 GiB 内存上限并重启（DWM server/postgres/web 零重启、零 OOM、日志零 ERROR/WARN），稳态单查询约 19.3s（并发 1 基线 10.0s），每批 3 条约 19.6s（串行约 30.0s）。结论：并发 3 未通过稳定性门禁，已恢复并保持并发 1；报告见 `../deliverables/engineering-assurance/load-test-dwm-2026-12-21.md`；
   - 未计算/校验开发文档 §11 的覆盖率目标。
 
 ---
@@ -528,7 +529,7 @@ docker compose ps
 - DAG 深度按“最长依赖链节点数”定义，待确认。
 - `clusterRef` 提取规则（`jdbcUrl` 省略端口时是否补 `10000`）待确认。
 - 无前缀库的归属（提案：公共只读库，所有团队可 `SELECT`、禁止写）待产品确认。
-- HS2 堆压力 JMX 探针（默认端口 10002）已在真实 HS2 上验证（`heapUsed/heapMax/ratio` 与 `http://<host>:10002/jmx?qry=java.lang:type=Memory` 一致，level 随阈值变化）；阈值 0.75/0.90 与 5 分钟持续时间的时间推进由单测覆盖，真实环境未做长时间压测。
+- HS2 堆压力 JMX 探针（默认端口 10002）已在真实 HS2 上验证（`heapUsed/heapMax/ratio` 与 `http://<host>:10002/jmx?qry=java.lang:type=Memory` 一致，level 随阈值变化）；阈值 0.75/0.90 与 5 分钟持续时间的时间推进由单测覆盖。2026-12-21 的 30 分钟 3 并发压测中 HS2 堆比最高 0.6108，未触发告警/阻塞阈值；但该 JMX 指标只覆盖 HS2 主 JVM 堆，**不覆盖 MapJoin 本地任务子 JVM 与容器级 RSS**——同轮压测中 Hive 容器两次触及 3 GiB `mem_limit` 并重启，后续若考虑提高并发需补充容器内存监控（详见压测报告）。
 - 当前网络环境下容器内 `docker compose build`（Maven 下载依赖）很慢；冒烟时采用“宿主机 `mvn -B -DskipTests package` 预构建 jar + 本地镜像”方式（未改 `Dockerfile`）。标准 `docker compose up -d --build` 需保证容器内可访问 Maven 仓库。
 - 浏览器 E2E 发现的 3 项 Low 级问题待改进：登录失败与运维成功提示文案重复；Hive SQL 语义/编译错误被记为 `INTERNAL_ERROR`（原始报错保留）。
 - CSRF 实现为 `GET /auth/csrf` 返回 `headerName` + `token`（`HttpSessionCsrfTokenRepository`），与开发文档 §10.2 “Cookie `XSRF-TOKEN`”写法不同，以实现为准，文档待同步。
@@ -544,4 +545,6 @@ docker compose ps
 - `restart: unless-stopped`
 - 日志轮转 `json-file`，`max-size: 10m`、`max-file: 5`
 
-尚未执行：**Docker Desktop 内存调到 7–8 GB**（宿主机设置，需在 Docker Desktop → Settings → Resources 手动调整；当时实测 VM 为 4 CPU / 约 5.7 GiB）。执行并发仍保持出厂默认 `DWM_EXECUTION_MAX_CONCURRENT=1`；并发 2/3 需在宿主机内存扩容并完成 30 分钟并发压测后由管理员显式调整。
+**Docker Desktop 资源（2026-12-21 用户已调整）**：实测 Docker VM 为 **4 CPU / 7.76 GiB**（`MemTotal=8328421376`，调整前约 5.7 GiB）。
+
+**30 分钟并发 3 压测（2026-12-21，已执行）**：在并发 3 下执行 3 并发写互斥验证 + 30 分钟只读浸泡（真实 Hive，MapJoin 自连接查询）。写互斥通过；只读浸泡 234 条中 228 成功、6 失败，`hive-minicluster` 两次触及 3 GiB `mem_limit` 后重启（MapJoin 本地任务子 JVM 与 HS2 主 JVM 内存叠加，JMX 堆比最高仅 0.61 未触发保护），DWM server/postgres/web 稳定。**结论：并发 3 未通过“无 OOM、无重启”门禁**，`.env` 已恢复 `DWM_EXECUTION_MAX_CONCURRENT=1` 并复核生效；执行并发仍保持出厂默认 1。并发 2/3 需先解决 Hive 容器/子 JVM 内存问题（任何 Hive compose/conf 变更仍需批准）并重新完成 30 分钟压测后再由管理员显式调整。完整数据与复现方式见 `../deliverables/engineering-assurance/load-test-dwm-2026-12-21.md`。
