@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { TaskView } from '@/types/api'
 import StatusTag from '@/components/StatusTag.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { useExecutionStore } from '@/stores/execution'
 import * as executionApi from '@/api/execution'
@@ -51,6 +52,26 @@ const hasActive = computed(() => tasks.value.some((task) => isActiveTaskStatus(t
 const lastLoadedText = computed(() =>
   executionStore.lastLoadedAt ? formatTimeShort(new Date(executionStore.lastLoadedAt).toISOString()) : '—',
 )
+
+const guideLead = computed(
+  () =>
+    `当前团队：${teamStore.currentTeamName}。展示手动提交与采样任务；作业 DAG 节点任务可在对应 DAG 运行详情或任务详情中查看。`,
+)
+
+const guidePoints = [
+  {
+    term: '自动刷新',
+    desc: '开启后每 4 秒刷新一次（仅在页面可见时）；运行中任务的耗时每秒更新。',
+  },
+  {
+    term: '等待原因',
+    desc: '排队/等待原因包括：全局槽位、团队配额、团队已暂停、代码库配额、DAG 并行配额、等待锁、堆压力保护（仅拦截 READ 派发）。',
+  },
+  {
+    term: '取消任务',
+    desc: '排队中的任务会被直接取消；运行中的任务会请求中断当前查询；正在运行的 WRITE 任务取消后写入可能不完整，请校验目标表。',
+  },
+]
 
 onMounted(async () => {
   await reload()
@@ -108,7 +129,7 @@ async function cancel(task: TaskView): Promise<void> {
       `确认取消任务 #${task.id}？` +
         (isWrite && running
           ? '该任务为正在运行的写任务（WRITE）：取消后写入可能不完整，请校验目标表。'
-          : '排队中的任务会被直接取消；运行中的任务会请求中断查询。'),
+          : '排队中的任务会被直接取消；运行中的任务会请求中断当前查询。'),
       '取消执行任务',
       { confirmButtonText: '确认取消', cancelButtonText: '再想想', type: 'warning' },
     )
@@ -143,16 +164,16 @@ function openDetail(task: TaskView): void {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">03 / 研发资产 · EXECUTIONS</div>
         <h1 class="page-title">执行历史</h1>
-        <p class="page-subtitle">
-          当前团队：<strong>{{ teamStore.currentTeamName }}</strong>。展示手动提交与采样任务；作业 DAG 节点任务可在对应 DAG 运行详情或任务详情中查看。
-        </p>
       </div>
       <div class="page-actions">
         <el-button @click="router.push('/sql')" type="primary">打开 HQL 执行页</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div class="panel">
       <div class="toolbar" style="margin-bottom: 12px">
@@ -262,24 +283,26 @@ function openDetail(task: TaskView): void {
 
 <style scoped>
 .active-tip {
-  font-size: 12px;
-  font-weight: 600;
-  color: #1d4ed8;
-  background: #e8f1ff;
-  border-radius: 999px;
-  padding: 1px 10px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #2c4a7a;
+  background: #e9eef6;
+  border: 1px solid #bccce4;
+  border-radius: 3px;
+  padding: 1px 8px;
 }
 
 .wait-reason {
   font-weight: 600;
-  color: #b54708;
+  color: #a63c12;
   font-size: 12.5px;
 }
 
 .error-code {
   font-size: 12px;
   font-weight: 600;
-  color: #b42318;
+  color: #a3221a;
 }
 
 .error-msg {

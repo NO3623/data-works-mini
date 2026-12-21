@@ -8,6 +8,7 @@ import * as repoApi from '@/api/repositories'
 import * as connectionApi from '@/api/connections'
 import * as executionApi from '@/api/execution'
 import SqlEditor from '@/components/SqlEditor.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
 
@@ -43,6 +44,30 @@ const submitError = ref('')
 const dangerConfirmed = ref(false)
 
 const selectedRepo = computed(() => repos.value.find((repo) => repo.id === selectedRepositoryId.value) ?? null)
+
+const guideLead = computed(
+  () =>
+    `在当前团队 ${teamStore.currentTeamName} 的代码库上编辑并提交 HQL。提交后进入共享执行队列，可跳转执行详情查看排队原因、耗时与结果。`,
+)
+
+const guidePoints = [
+  {
+    term: '连接与默认库',
+    desc: '执行连接默认代入代码库的默认连接，连接必须属于当前团队且处于启用状态；默认库在脚本内无 USE 且表名未限定库时使用，未提供且无法确定库名将返回 400 UNQUALIFIED_TABLE。',
+  },
+  {
+    term: '从脚本载入',
+    desc: '载入的是脚本当前版本内容；编辑后提交按当前编辑器内容执行，不会自动保存回脚本。',
+  },
+  {
+    term: '提交与结果',
+    desc: '提交后自动跳转到执行详情页；执行失败/超时原因会显示在详情中；INSERT INTO 属追加写入，重复执行可能产生重复数据，建议改为 INSERT OVERWRITE 按分区覆盖或先确认幂等。',
+  },
+  {
+    term: '危险 DDL',
+    desc: 'DROP DATABASE ... CASCADE 仅平台 ADMIN 可执行，且需要勾选确认（服务端 confirm=true）。',
+  },
+]
 
 const hasInsertInto = computed(() => /\binsert\s+into\b/i.test(sqlText.value))
 const hasDangerDdl = computed(() => /\bdrop\s+database\b[\s\S]*\bcascade\b/i.test(sqlText.value) || /\bdrop\s+database\b/i.test(sqlText.value) && /\bcascade\b/i.test(sqlText.value))
@@ -209,17 +234,22 @@ watch(selectedRepositoryId, (next, prev) => {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">03 / 研发资产 · HQL RUNNER</div>
         <h1 class="page-title">HQL 执行</h1>
-        <p class="page-subtitle">
-          在当前团队 <strong>{{ teamStore.currentTeamName }}</strong> 的代码库上编辑并提交 HQL。提交后进入共享执行队列，可跳转执行详情查看排队原因、耗时与结果。
-        </p>
       </div>
       <div class="page-actions">
         <el-button @click="router.push('/executions')">执行历史</el-button>
         <el-button @click="router.push('/sql')">重置表单</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints">
+      <div class="hint-box info">
+        提交执行至少需要 DEVELOPER 角色；READ = SELECT / SHOW / DESCRIBE / EXPLAIN / SET / USE，其余语句（含 DDL）归为 WRITE。
+        WRITE 任务受全局写锁保护，等锁超时 300 秒；取消或超时后提示「写入可能不完整，请校验目标表」。
+      </div>
+    </PageGuide>
 
     <div v-if="!canRun" class="hint-box warn">
       当前角色为 {{ teamStore.isAdmin ? '平台 ADMIN' : teamStore.currentRole }}：提交执行需要 DEVELOPER 及以上角色；你仍可编辑查看，但提交会被服务端拒绝。
@@ -261,13 +291,11 @@ watch(selectedRepositoryId, (next, prev) => {
                 :value="conn.id"
               />
             </el-select>
-            <span class="field-tip">默认代入代码库的默认连接；连接必须属于当前团队且处于启用状态</span>
           </label>
 
           <label class="field">
             <span>默认库 defaultDb</span>
             <el-input v-model="defaultDb" placeholder="例如 teamcode_db（可为空）" class="mono" />
-            <span class="field-tip">脚本内无 USE 且表名未限定库时使用；未提供且无法确定库名将返回 400 UNQUALIFIED_TABLE</span>
           </label>
 
           <label class="field">
@@ -290,11 +318,6 @@ watch(selectedRepositoryId, (next, prev) => {
             </el-select>
             <span v-if="loadedScriptInfo" class="field-tip script-info">{{ loadedScriptInfo }}</span>
           </label>
-
-          <div class="hint-box info">
-            提交执行至少需要 DEVELOPER 角色；READ = SELECT / SHOW / DESCRIBE / EXPLAIN / SET / USE，其余语句（含 DDL）归为 WRITE。
-            WRITE 任务受全局写锁保护，等锁超时 300 秒；取消或超时后提示「写入可能不完整，请校验目标表」。
-          </div>
         </div>
       </div>
 
@@ -326,9 +349,7 @@ watch(selectedRepositoryId, (next, prev) => {
         <div v-if="submitError" class="hint-box danger" style="margin-top: 10px">{{ submitError }}</div>
 
         <div class="submit-bar">
-          <div class="muted submit-tip">
-            {{ sqlText.split('\n').length }} 行 · 提交后自动跳转到执行详情页；执行失败/超时原因会显示在详情中。
-          </div>
+          <div class="muted submit-tip">{{ sqlText.split('\n').length }} 行</div>
           <el-button type="primary" size="large" :loading="submitting" :disabled="!canRun || !selectedRepo" @click="submit">
             提交执行
           </el-button>
@@ -352,33 +373,20 @@ watch(selectedRepositoryId, (next, prev) => {
   gap: 14px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-}
-
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
 }
 
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
-  line-height: 1.5;
-}
-
 .script-info {
-  color: #1e3a8a;
+  color: var(--dwm-text-secondary);
 }
 
 .hint-box code {
-  background: rgba(15, 23, 42, 0.07);
+  background: rgba(23, 24, 28, 0.08);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 3px;
+  font-family: var(--dwm-font-mono);
   font-size: 12px;
 }
 
@@ -391,6 +399,7 @@ watch(selectedRepositoryId, (next, prev) => {
 }
 
 .submit-tip {
-  font-size: 12px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11.5px;
 }
 </style>

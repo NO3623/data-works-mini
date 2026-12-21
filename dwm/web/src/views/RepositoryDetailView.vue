@@ -15,6 +15,7 @@ import * as repoApi from '@/api/repositories'
 import * as connectionApi from '@/api/connections'
 import SqlEditor from '@/components/SqlEditor.vue'
 import DagDefinitionList from '@/components/DagDefinitionList.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
 
@@ -88,6 +89,33 @@ const connectionName = computed(() => {
   for (const conn of connections.value) map[conn.id] = conn.name
   return map
 })
+
+const guideLead = computed(() => {
+  if (!repository.value) return '代码库内管理 HQL 脚本、表元数据与数据样例、作业 DAG 定义。'
+  const conn = repository.value.defaultConnectionId
+    ? connectionName.value[repository.value.defaultConnectionId] ?? `#${repository.value.defaultConnectionId}`
+    : '未设置'
+  return `${repository.value.description || '暂无描述'} · 默认连接：${conn}`
+})
+
+const guidePoints = [
+  {
+    term: '脚本版本',
+    desc: '脚本内容通过「保存为新版本」持久化；回滚会以旧版本内容生成新版本，不删除历史；可在版本区查看任意版本或做 Diff 对比。',
+  },
+  {
+    term: '写入与幂等',
+    desc: 'INSERT INTO 属于追加写入，重复执行可能产生重复数据，请确保幂等；DROP DATABASE ... CASCADE 属于危险 DDL，仅平台 ADMIN 可执行且需显式确认。',
+  },
+  {
+    term: '元数据与样例',
+    desc: '表元数据与数据样例为代码库内已沉淀的只读记录；「刷新」调用后端刷新接口（当前为占位实现，返回 supported=false 与说明）；新增采样请到「集群数据查询」页，采样走共享执行队列。',
+  },
+  {
+    term: '作业 DAG',
+    desc: '作业 DAG 归属于代码库，节点按执行前依赖在单次运行内依次执行，仅支持手动触发运行。',
+  },
+]
 
 onMounted(async () => {
   await resolveRepository()
@@ -487,22 +515,17 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
-        <div class="muted" style="font-size: 12px; margin-bottom: 4px">
+      <div class="page-heading">
+        <div class="breadcrumb">
           <el-link :underline="false" @click="router.push('/repositories')">代码库</el-link>
-          <span v-if="projectId"> / </span>
+          <span v-if="projectId">/</span>
           <el-link v-if="projectId" :underline="false" @click="router.push(`/projects/${projectId}`)">所属项目</el-link>
         </div>
+        <div class="page-eyebrow" style="margin-top: 6px">03 / 研发资产 · REPOSITORY</div>
         <h1 class="page-title">
           {{ repository?.name ?? '代码库详情' }}
-          <span v-if="repository" class="muted mono" style="font-size: 13px; font-weight: 400; margin-left: 8px">ID {{ repository.id }}</span>
+          <span v-if="repository" class="title-sub">ID {{ repository.id }}</span>
         </h1>
-        <p class="page-subtitle">
-          {{ repository?.description || '暂无描述' }}
-          <span v-if="repository" class="muted">
-            · 默认连接：{{ repository.defaultConnectionId ? connectionName[repository.defaultConnectionId] ?? `#${repository.defaultConnectionId}` : '未设置' }}
-          </span>
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="resolveRepository">刷新</el-button>
@@ -512,6 +535,8 @@ async function refreshSample(sample: RepoSample): Promise<void> {
         </el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="loadError" class="hint-box danger">
       {{ loadError }}
@@ -591,11 +616,6 @@ async function refreshSample(sample: RepoSample): Promise<void> {
                 placeholder="输入 HQL 脚本内容；保存为新版本后历史版本仍保留"
               />
             </div>
-            <div class="hint-box info" style="margin-top: 8px">
-              提示：脚本内容通过「保存为新版本」持久化；INSERT INTO 属于追加写入，重复执行可能产生重复数据，请确保幂等；
-              DROP DATABASE ... CASCADE 属于危险 DDL，仅平台 ADMIN 可执行且需显式确认。
-            </div>
-
             <div class="version-area">
               <div class="version-grid">
                 <div class="version-block">
@@ -615,7 +635,6 @@ async function refreshSample(sample: RepoSample): Promise<void> {
                     >
                       回滚到 v{{ versionViewNo }}
                     </el-button>
-                    <span class="muted" style="font-size: 12px">回滚会生成新版本，不删除历史</span>
                   </div>
                   <pre v-loading="versionLoading" class="code-block version-code">{{ versionContent || '（空）' }}</pre>
                 </div>
@@ -666,10 +685,6 @@ async function refreshSample(sample: RepoSample): Promise<void> {
         <div v-if="metaError" class="hint-box danger">
           {{ metaError }}
           <el-button link type="primary" @click="loadMetaAndSamples">重试</el-button>
-        </div>
-        <div class="hint-box info">
-          元数据（表元数据沉淀）与数据样例为代码库内已沉淀的只读记录；「刷新」调用后端刷新接口，当前后端为占位实现（返回 supported=false 与说明），
-          采样新增请到「集群数据查询」页对表执行采样（采样结果走共享执行队列）。
         </div>
 
         <div class="panel">
@@ -773,6 +788,10 @@ async function refreshSample(sample: RepoSample): Promise<void> {
       width="660px"
       :close-on-click-modal="false"
     >
+      <div class="dialog-guide">
+        默认库用于未限定库名的表；若脚本未使用 USE 且表名未限定库，提交执行时需要提供默认库，否则后端返回 400 UNQUALIFIED_TABLE。
+        编辑已有脚本内容请在脚本编辑区修改后点击「保存为新版本」。
+      </div>
       <form class="dialog-form" @submit.prevent="submitScriptForm">
         <div class="form-row">
           <label class="field">
@@ -802,10 +821,6 @@ async function refreshSample(sample: RepoSample): Promise<void> {
           <span>脚本初始内容（保存为 v1）<em>*</em></span>
           <SqlEditor v-model="scriptForm.content" :rows="10" :min-height="220" :show-meta="false" placeholder="输入 HQL 内容" />
         </label>
-        <div class="hint-box info">
-          默认库用于未限定库名的表；若脚本未使用 USE 且表名未限定库，提交执行时需要提供默认库，否则后端返回 400 UNQUALIFIED_TABLE。
-          编辑已有脚本内容请在脚本编辑区修改后点击「保存为新版本」。
-        </div>
         <div v-if="scriptFormError" class="hint-box danger">{{ scriptFormError }}</div>
       </form>
       <template #footer>
@@ -847,20 +862,21 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 
 .script-item {
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 8px 10px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .script-item:hover {
-  border-color: #bfd5ff;
-  background: #f8fbff;
+  border-color: var(--dwm-border-strong);
+  background: var(--dwm-panel-alt);
 }
 
 .script-item.active {
-  border-color: #2563eb;
-  background: #f0f6ff;
+  border-color: var(--dwm-primary);
+  background: var(--dwm-primary-soft);
+  box-shadow: inset 3px 0 0 var(--dwm-primary);
 }
 
 .script-item-name {
@@ -893,32 +909,36 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 }
 
 .script-title {
-  font-size: 17px;
+  font-family: var(--dwm-font-display);
+  font-size: 18px;
   font-weight: 700;
 }
 
 .script-sub {
-  font-size: 12px;
-  margin-top: 2px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11.5px;
+  margin-top: 3px;
 }
 
 .dirty-flag {
   margin-left: 8px;
-  color: #b54708;
-  background: #fff7e0;
-  border: 1px solid #fbd98a;
-  border-radius: 999px;
-  padding: 0 8px;
+  color: #8a5600;
+  background: #fbf1d8;
+  border: 1px solid #e7cd8d;
+  border-radius: 3px;
+  padding: 0 7px;
+  font-family: var(--dwm-font-body);
   font-weight: 600;
 }
 
 .off-flag {
   margin-left: 8px;
-  color: #475569;
-  background: #f1f3f6;
-  border: 1px solid #d8dde6;
-  border-radius: 999px;
-  padding: 0 8px;
+  color: #5a564d;
+  background: #efebe1;
+  border: 1px solid #d5cdbc;
+  border-radius: 3px;
+  padding: 0 7px;
+  font-family: var(--dwm-font-body);
   font-weight: 600;
 }
 
@@ -942,8 +962,20 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 }
 
 .block-title {
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
   font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--dwm-text);
+}
+
+.block-title::before {
+  content: '';
+  width: 4px;
+  height: 11px;
+  background: var(--dwm-primary);
 }
 
 .version-code {
@@ -953,13 +985,13 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 
 .diff-wrap {
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: 5px;
   overflow: hidden;
 }
 
 .diff-summary {
   padding: 6px 10px;
-  background: #f7f9fc;
+  background: #f4eee1;
   font-size: 12px;
   color: var(--dwm-text-secondary);
   border-bottom: 1px solid var(--dwm-border);
@@ -968,7 +1000,7 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 .diff-table {
   max-height: 230px;
   overflow: auto;
-  font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  font-family: var(--dwm-font-mono);
   font-size: 12px;
 }
 
@@ -981,22 +1013,23 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 .diff-head {
   position: sticky;
   top: 0;
-  background: #eef2f7;
+  background: #f4eee1;
+  color: #4c473d;
   font-weight: 700;
   z-index: 1;
 }
 
 .diff-row {
-  border-top: 1px solid #f1f5f9;
-  background: #fff;
+  border-top: 1px solid #efe8d8;
+  background: transparent;
 }
 
 .diff-row.changed {
-  background: #fff7e0;
+  background: #fbf1d8;
 }
 
 .diff-row.changed .col-line {
-  color: #b54708;
+  color: #a63c12;
   font-weight: 700;
 }
 
@@ -1004,14 +1037,14 @@ async function refreshSample(sample: RepoSample): Promise<void> {
   padding: 3px 6px;
   text-align: right;
   color: var(--dwm-text-muted);
-  border-right: 1px solid #eef2f7;
+  border-right: 1px solid #e9e1d0;
 }
 
 .col-side {
   padding: 3px 8px;
   white-space: pre-wrap;
   word-break: break-all;
-  border-right: 1px solid #eef2f7;
+  border-right: 1px solid #e9e1d0;
 }
 
 .col-side:last-child {
@@ -1022,7 +1055,7 @@ async function refreshSample(sample: RepoSample): Promise<void> {
   padding: 18px;
   text-align: center;
   border: 1px dashed var(--dwm-border-strong);
-  border-radius: 8px;
+  border-radius: 5px;
   font-size: 12.5px;
 }
 
@@ -1067,7 +1100,7 @@ async function refreshSample(sample: RepoSample): Promise<void> {
 }
 
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
 }
 </style>

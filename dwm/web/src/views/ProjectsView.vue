@@ -6,6 +6,7 @@ import type { Project } from '@/types/api'
 import * as projectApi from '@/api/projects'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
+import PageGuide from '@/components/PageGuide.vue'
 
 const router = useRouter()
 const teamStore = useTeamStore()
@@ -25,6 +26,25 @@ const form = reactive({ code: '', name: '', description: '' })
 const canEdit = computed(() => teamStore.can('DEVELOPER'))
 const canView = computed(() => teamStore.can('VIEWER'))
 const teamId = computed(() => teamStore.currentTeamId)
+
+const guideLead = computed(
+  () => `当前团队：${teamStore.currentTeamName}。项目下管理需求、设计文档与代码库（脚本、元数据、样例、作业 DAG）。`,
+)
+
+const guidePoints = [
+  {
+    term: '项目 code',
+    desc: '2–31 位小写字母/数字/下划线，需以小写字母开头，创建后不可修改。',
+  },
+  {
+    term: '权限',
+    desc: '新建/编辑/删除项目需要 DEVELOPER 及以上角色；VIEWER 仅可查看。',
+  },
+  {
+    term: '删除影响',
+    desc: '删除项目会级联删除其下的需求、设计文档、代码库（含 HQL 脚本、表元数据、样例、作业 DAG 与运行记录），且不可恢复。',
+  },
+]
 
 onMounted(async () => {
   await reload()
@@ -144,17 +164,17 @@ function openDetail(project: Project): void {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">03 / 研发资产 · PROJECTS</div>
         <h1 class="page-title">项目</h1>
-        <p class="page-subtitle">
-          当前团队：<strong>{{ teamStore.currentTeamName }}</strong>。项目下管理需求、设计文档与代码库（脚本、元数据、样例、作业 DAG）。
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="reload">刷新</el-button>
         <el-button v-if="canEdit" type="primary" @click="openCreate">新建项目</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="!canEdit" class="hint-box info">当前角色仅可查看项目；新建/编辑/删除项目需要 DEVELOPER 及以上角色。</div>
 
@@ -218,6 +238,9 @@ function openDetail(project: Project): void {
       width="500px"
       :close-on-click-modal="false"
     >
+      <div class="dialog-guide">
+        项目 code 为 2–31 位小写字母/数字/下划线（小写字母开头），用于接口与资产标识，创建后不可修改。
+      </div>
       <form class="dialog-form" @submit.prevent="submit">
         <label class="field">
           <span>项目 code <em>*</em></span>
@@ -227,7 +250,6 @@ function openDetail(project: Project): void {
             placeholder="小写字母开头，如 sales_report"
             maxlength="31"
           />
-          <span class="field-tip">{{ dialogMode === 'edit' ? '项目 code 创建后不可修改' : '2–31 位小写字母/数字/下划线，创建后不可修改' }}</span>
         </label>
         <label class="field">
           <span>项目名称 <em>*</em></span>
@@ -256,21 +278,8 @@ function openDetail(project: Project): void {
   gap: 14px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-}
-
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
-}
-
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
 }
 </style>

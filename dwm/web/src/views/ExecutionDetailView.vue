@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { ResultView, TaskView } from '@/types/api'
 import StatusTag from '@/components/StatusTag.vue'
 import ResultTable from '@/components/ResultTable.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import * as executionApi from '@/api/execution'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
@@ -61,6 +62,25 @@ const queuedDurationText = computed(() => {
   const ms = durationBetween(task.value.createdAt, end, nowMs.value)
   return ms === null ? '—' : formatDurationMs(ms)
 })
+
+const guideLead = computed(
+  () => `当前团队：${teamStore.currentTeamName}。详情页在任务排队/运行期间每 2 秒自动刷新。`,
+)
+
+const guidePoints = [
+  {
+    term: '结果预览',
+    desc: '预览上限由平台配置（默认 500 行 / 1 MB）；超出时显示「结果已截断」；不提供 CSV 导出。写入任务不返回结果集，可到目标表校验写入结果。',
+  },
+  {
+    term: '写入未完成',
+    desc: '写任务被取消、超时或未正常结束时提示「写入可能不完整，请校验目标表」；追加类写入（INSERT INTO）请先检查重复数据，覆盖类写入建议重跑覆盖并核对行数、分区与抽样。',
+  },
+  {
+    term: '耗时与状态',
+    desc: '执行耗时、等待与排队时长每秒刷新；任务类型 READ 只读 / WRITE 写入（含 DDL）；自动重试上限由平台配置，尝试次数见指标卡。',
+  },
+]
 
 onMounted(async () => {
   await loadTask()
@@ -151,18 +171,18 @@ async function cancel(): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
-        <div class="muted" style="font-size: 12px; margin-bottom: 4px">
+      <div class="page-heading">
+        <div class="breadcrumb">
           <el-link :underline="false" @click="router.push('/executions')">执行历史</el-link>
-          <span> / </span>
+          <span>/</span>
           <span>任务 #{{ taskId }}</span>
         </div>
+        <div class="page-eyebrow" style="margin-top: 6px">03 / 研发资产 · EXECUTION DETAIL</div>
         <h1 class="page-title">
           执行任务 #{{ taskId }}
-          <StatusTag v-if="task" :status="task.status" kind="task" style="margin-left: 10px; vertical-align: middle" />
+          <StatusTag v-if="task" :status="task.status" kind="task" />
           <span v-if="task" class="status-extra">{{ taskTypeLabel(task.taskType) }}</span>
         </h1>
-        <p class="page-subtitle">当前团队：{{ teamStore.currentTeamName }} · 详情页在任务排队/运行期间每 2 秒自动刷新</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="loadTask()">刷新</el-button>
@@ -178,6 +198,8 @@ async function cancel(): Promise<void> {
         <el-button @click="router.push('/executions')">返回执行历史</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="errorText" class="hint-box danger">
       {{ errorText }}
@@ -286,7 +308,7 @@ async function cancel(): Promise<void> {
 
     <div v-if="task" class="panel">
       <div class="panel-title">
-        <span>执行结果预览 <span class="sub">预览上限由平台配置（默认 500 行 / 1 MB）；超出时显示「结果已截断」；不提供 CSV 导出</span></span>
+        <span>执行结果预览</span>
         <div class="toolbar">
           <el-button v-if="isTerminal" size="small" :loading="resultLoading" @click="loadResult">刷新结果</el-button>
         </div>
@@ -321,14 +343,6 @@ async function cancel(): Promise<void> {
 </template>
 
 <style scoped>
-.status-extra {
-  margin-left: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--dwm-text-secondary);
-  vertical-align: middle;
-}
-
 .write-hint {
   display: flex;
   flex-direction: column;
@@ -341,8 +355,8 @@ async function cancel(): Promise<void> {
 
 .info-block {
   padding: 10px 12px;
-  border-radius: 8px;
-  background: #f7f9fc;
+  border-radius: 5px;
+  background: var(--dwm-panel-alt);
   border: 1px solid var(--dwm-border);
   margin-bottom: 10px;
 }
@@ -352,12 +366,15 @@ async function cancel(): Promise<void> {
 }
 
 .error-block {
-  background: #fff7f6;
-  border-color: #f7c6c0;
+  background: #f9e7e2;
+  border-color: #ecc4ba;
 }
 
 .info-label {
-  font-size: 12px;
+  font-family: var(--dwm-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--dwm-text-secondary);
   margin-bottom: 3px;
 }
@@ -368,7 +385,7 @@ async function cancel(): Promise<void> {
 }
 
 .error-code {
-  color: #b42318;
+  color: #a3221a;
   word-break: break-word;
 }
 

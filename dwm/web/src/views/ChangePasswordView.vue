@@ -83,10 +83,12 @@ function clearStaleSession(): void {
 
 <template>
   <div class="cp-page">
+    <div class="cp-grid" aria-hidden="true"></div>
     <div class="cp-card">
+      <div class="cp-eyebrow">SECURITY / 账号安全</div>
       <div class="cp-head">
         <div class="cp-logo">dwm</div>
-        <div>
+        <div class="cp-head-text">
           <h2>{{ forced ? '首次登录：请修改初始密码' : '修改密码' }}</h2>
           <p class="muted">当前账号：{{ userStore.username || '—' }}</p>
         </div>
@@ -148,48 +150,101 @@ function clearStaleSession(): void {
 
 <style scoped>
 .cp-page {
+  position: relative;
   min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 32px;
-  background: radial-gradient(circle at 20% 10%, #1e3a8a 0%, #0f172a 50%, #0b1222 100%);
+  overflow: hidden;
+  background-color: #141518;
+  background-image: radial-gradient(circle at 16% 10%, rgba(194, 65, 28, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 86% 90%, rgba(214, 196, 160, 0.08) 0%, transparent 45%);
+}
+
+.cp-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(251, 247, 236, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(251, 247, 236, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.55) 100%);
 }
 
 .cp-card {
+  position: relative;
+  z-index: 1;
   width: 460px;
-  background: #fff;
-  border-radius: 16px;
-  padding: 26px 28px 20px;
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+  background: #fffdf8;
+  border: 1px solid #2b2c30;
+  border-top: 4px solid var(--dwm-primary);
+  border-radius: 8px;
+  padding: 24px 28px 20px;
+  box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.32), 0 24px 60px rgba(0, 0, 0, 0.45);
+  animation: cp-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes cp-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-card {
+    animation: none;
+  }
+}
+
+.cp-eyebrow {
+  font-family: var(--dwm-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--dwm-primary);
+  margin-bottom: 12px;
 }
 
 .cp-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .cp-logo {
   width: 46px;
   height: 46px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  color: #fff;
-  font-weight: 800;
+  flex: none;
+  border-radius: 4px;
+  background: var(--dwm-ink);
+  color: #fbf7ec;
+  font-family: var(--dwm-font-display);
+  font-weight: 700;
+  font-size: 17px;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 3px 3px 0 rgba(194, 65, 28, 0.35);
 }
 
 .cp-head h2 {
   margin: 0;
-  font-size: 19px;
+  font-family: var(--dwm-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--dwm-text);
+  line-height: 1.3;
 }
 
 .cp-head p {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-size: 12.5px;
 }
 
@@ -197,14 +252,6 @@ function clearStaleSession(): void {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
 }
 
 .actions {

@@ -7,6 +7,7 @@ import * as dagApi from '@/api/dag'
 import DagGraph from '@/components/DagGraph.vue'
 import DagTimeline from '@/components/DagTimeline.vue'
 import StatusTag from '@/components/StatusTag.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { useDagStore } from '@/stores/dag'
 import { ApiError, describeError } from '@/utils/http'
@@ -94,6 +95,30 @@ const rerunModeHint = computed(() => {
   if (rerunMode.value === 'MANUAL') return '手动选择节点：所选节点及其全部下游节点会被重跑，其余节点标记为跳过（不在重跑范围）。'
   return '失败节点及下游：重跑原运行中 FAILED / INTERRUPTED / CANCELLED 的节点及其全部下游节点。'
 })
+
+const guideLead = computed(
+  () =>
+    `当前团队：${teamStore.currentTeamName}。运行期间每 2 秒自动刷新拓扑与时间线；点击拓扑图节点查看错误与起止时间。`,
+)
+
+const guidePoints = [
+  {
+    term: '拓扑与时间线',
+    desc: '拓扑图按节点状态着色，蓝色脉冲表示运行中；时间线浅色条为排队区间、状态色条为执行区间（运行中实时延伸）；点击节点或列表行可查看节点详情与操作。',
+  },
+  {
+    term: '失败策略',
+    desc: 'PAUSE_ON_FAILURE 下运行暂停（PAUSED），等待人工重试/跳过/取消；STOP_ON_FAILURE 失败即停止并跳过下游；CONTINUE_ON_FAILURE 继续其他分支，可能得到部分成功（PARTIAL_SUCCESS），不等同于全部成功。',
+  },
+  {
+    term: '节点级操作',
+    desc: 'PAUSE_ON_FAILURE 策略下可对 FAILED / INTERRUPTED 节点执行重试或跳过；PENDING / BLOCKED / QUEUED / RUNNING 节点可取消；取消运行中的写任务后写入可能不完整，请校验目标表。',
+  },
+  {
+    term: '重跑',
+    desc: '基于运行的定义快照创建新运行，不改变原运行记录；同一 DAG 同时只允许一个活跃运行；原运行为 SUCCESS 时只允许 FULL（全部节点）重跑。',
+  },
+]
 
 onMounted(async () => {
   await loadDetail(false)
@@ -272,22 +297,20 @@ function goDagDefinitions(): void {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
-        <div class="muted" style="font-size: 12px; margin-bottom: 4px">
+      <div class="page-heading">
+        <div class="breadcrumb">
           <el-link :underline="false" @click="router.push('/dag-runs')">DAG 运行</el-link>
-          <span> / </span>
+          <span>/</span>
           <span>运行 #{{ runId }}</span>
         </div>
+        <div class="page-eyebrow" style="margin-top: 6px">04 / 作业 DAG · RUN DETAIL</div>
         <h1 class="page-title">
           DAG 运行 #{{ runId }}
-          <StatusTag v-if="run" :status="run.status" kind="run" style="margin-left: 10px; vertical-align: middle" />
+          <StatusTag v-if="run" :status="run.status" kind="run" />
           <span v-if="run" class="title-extra">
             DAG #{{ run.dagId }} · 版本 v{{ run.dagVersion }} · {{ failurePolicyLabel(run.failurePolicy) }}
           </span>
         </h1>
-        <p class="page-subtitle">
-          当前团队：{{ teamStore.currentTeamName }}。运行期间每 2 秒自动刷新拓扑与时间线；点击拓扑图节点查看错误与起止时间。
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="loadDetail(false)">刷新</el-button>
@@ -310,6 +333,8 @@ function goDagDefinitions(): void {
         <el-button @click="router.push('/dag-runs')">返回列表</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="errorText" class="hint-box danger">
       {{ errorText }}
@@ -375,7 +400,7 @@ function goDagDefinitions(): void {
 
     <div v-loading="loading" class="panel">
       <div class="panel-title">
-        <span>拓扑图 <span class="sub">按节点状态着色；蓝色脉冲表示运行中；点击节点查看详情与操作</span></span>
+        <span>拓扑图</span>
       </div>
       <DagGraph
         :nodes="graphNodes"
@@ -478,23 +503,20 @@ function goDagDefinitions(): void {
           <div v-else-if="selectedGraphNode?.scriptId" class="hint-box info" style="margin-top: 10px">
             该节点引用脚本 #{{ selectedGraphNode.scriptId }}（版本 {{ selectedGraphNode.scriptVersion ?? '当前版本' }}），SQL 内容在任务执行时按快照解析。
           </div>
-          <div v-if="!terminal && !pausePolicy" class="hint-box info" style="margin-top: 10px">
-            当前失败策略不是 PAUSE_ON_FAILURE：节点失败后会按策略自动停止/继续，不支持节点级重试或跳过；可对排队/运行中的节点执行单节点取消，或取消整图后重跑。
-          </div>
         </div>
       </div>
     </div>
 
     <div class="panel">
       <div class="panel-title">
-        <span>节点时间线 <span class="sub">浅色条为排队区间，状态色条为执行区间（运行中实时延伸）</span></span>
+        <span>节点时间线</span>
       </div>
       <DagTimeline :timeline="timeline" :now-ms="nowMs" />
     </div>
 
     <div class="panel">
       <div class="panel-title">
-        <span>节点运行列表 <span class="sub">共 {{ nodes.length }} 个节点；点击行可在上方查看节点详情</span></span>
+        <span>节点运行列表 <span class="sub">共 {{ nodes.length }} 个节点</span></span>
       </div>
       <el-table
         :data="nodes"
@@ -581,10 +603,11 @@ function goDagDefinitions(): void {
     </div>
 
     <el-dialog v-model="rerunVisible" title="重跑 DAG 运行" width="620px" :close-on-click-modal="false">
+      <div class="dialog-guide">
+        将基于运行 #{{ runId }} 的定义快照创建一次新的 DAG 运行（不改变原运行记录）；同一 DAG 同时只允许一个活跃运行。
+        重跑不会修改原运行记录，新运行会出现在 DAG 运行列表中。
+      </div>
       <div class="rerun-body">
-        <div class="hint-box info">
-          将基于运行 #{{ runId }} 的定义快照创建一次新的 DAG 运行（不改变原运行记录）。同一 DAG 同时只允许一个活跃运行。
-        </div>
         <div v-if="runSuccess" class="hint-box warn">
           原运行状态为 SUCCESS：后端只允许 FULL（全部节点）重跑，其他模式会返回 400 RERUN_MODE_NOT_ALLOWED。
         </div>
@@ -647,7 +670,7 @@ function goDagDefinitions(): void {
 }
 
 .error-text {
-  color: #b42318;
+  color: #a3221a;
   font-size: 12.5px;
   white-space: normal;
   word-break: break-word;
@@ -676,7 +699,7 @@ function goDagDefinitions(): void {
 
 .manual-nodes {
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 10px 12px;
   max-height: 240px;
   overflow: auto;

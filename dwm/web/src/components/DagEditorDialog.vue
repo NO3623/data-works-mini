@@ -409,7 +409,6 @@ async function submit(): Promise<void> {
                 <el-button size="small" @click="toggleSql(node.key)">
                   {{ expandedSqlKey === node.key ? '收起编辑器' : '展开编辑器' }}
                 </el-button>
-                <span class="muted" style="font-size: 12px">写入语句默认按 WRITE 分类，执行时受全局写锁与幂等性要求约束</span>
               </div>
             </div>
           </div>
@@ -449,9 +448,15 @@ async function submit(): Promise<void> {
       <div v-if="localChecks.length > 0" class="hint-box warn">
         保存前检查：{{ localChecks.join('；') }}（最终以后端校验为准）
       </div>
-      <div class="hint-box info">
-        保存会整体替换节点与依赖并递增 DAG 版本；已有运行按触发时的快照执行，不受后续编辑影响。失败策略说明：STOP_ON_FAILURE
-        失败即停止并跳过下游；CONTINUE_ON_FAILURE 失败后继续其他分支（可能得到「部分成功」）；PAUSE_ON_FAILURE 失败后暂停，等待人工重试或跳过节点。
+      <div class="dialog-guide">
+        <ul>
+          <li>保存会整体替换节点与依赖并递增 DAG 版本；已有运行按触发时的快照执行，不受后续编辑影响。</li>
+          <li>写入语句默认按 WRITE 分类，执行时受全局写锁与幂等性要求约束。</li>
+          <li>
+            失败策略：STOP_ON_FAILURE 失败即停止并跳过下游；CONTINUE_ON_FAILURE 失败后继续其他分支（可能得到「部分成功」）；PAUSE_ON_FAILURE
+            失败后暂停，等待人工重试或跳过节点。
+          </li>
+        </ul>
       </div>
       <div v-if="errorText" class="hint-box danger">{{ errorText }}</div>
     </div>
@@ -491,7 +496,7 @@ async function submit(): Promise<void> {
 }
 
 .field em {
-  color: #dc2626;
+  color: var(--dwm-primary);
   font-style: normal;
 }
 
@@ -512,16 +517,16 @@ async function submit(): Promise<void> {
 .empty-hint {
   padding: 10px 12px;
   border: 1px dashed var(--dwm-border-strong);
-  border-radius: 8px;
+  border-radius: var(--dwm-radius);
   color: var(--dwm-text-muted);
   font-size: 12.5px;
 }
 
 .node-card {
   border: 1px solid var(--dwm-border);
-  border-radius: 10px;
+  border-radius: var(--dwm-radius);
   padding: 10px 12px;
-  background: #fbfcfe;
+  background: var(--dwm-panel-alt);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -536,9 +541,11 @@ async function submit(): Promise<void> {
 
 .node-index {
   font-weight: 700;
-  color: #1d4ed8;
-  background: #e8f1ff;
-  border-radius: 6px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11.5px;
+  color: var(--dwm-primary);
+  background: var(--dwm-primary-soft);
+  border-radius: 4px;
   padding: 2px 7px;
   margin-bottom: 4px;
 }
@@ -549,10 +556,12 @@ async function submit(): Promise<void> {
 }
 
 .sql-peek {
-  padding: 6px 8px;
-  background: #0f172a;
-  color: #cbd5e1;
-  border-radius: 6px;
+  padding: 6px 8px 6px 10px;
+  background: var(--dwm-ink);
+  color: #d6d1c5;
+  border-left: 3px solid var(--dwm-primary);
+  border-radius: 4px;
+  font-family: var(--dwm-font-mono);
   white-space: pre-wrap;
   word-break: break-all;
 }

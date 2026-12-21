@@ -6,6 +6,7 @@ import * as projectApi from '@/api/projects'
 import * as repoApi from '@/api/repositories'
 import * as connectionApi from '@/api/connections'
 import DagDefinitionList from '@/components/DagDefinitionList.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
 
@@ -28,6 +29,30 @@ const connections = ref<ConnectionView[]>([])
 const selectedRepositoryId = ref<number | null>(null)
 
 const selectedRepo = computed(() => repos.value.find((repo) => repo.id === selectedRepositoryId.value) ?? null)
+
+const guideLead = computed(
+  () =>
+    `当前团队：${teamStore.currentTeamName}。作业 DAG 归属于代码库；节点通过依赖边组成执行前依赖关系，在单次 DAG 运行内按依赖顺序执行，仅支持手动触发运行。`,
+)
+
+const guidePoints = [
+  {
+    term: '节点定义',
+    desc: '节点可引用当前团队代码库中的 HQL 脚本或内联 SQL，每个节点必须指定执行连接；写入语句默认按 WRITE 分类，受全局写锁与幂等性要求约束。',
+  },
+  {
+    term: '失败策略',
+    desc: 'STOP_ON_FAILURE 失败即停止并跳过下游；CONTINUE_ON_FAILURE 失败后继续其他分支（可能得到「部分成功」）；PAUSE_ON_FAILURE 失败后暂停，等待人工重试或跳过节点。',
+  },
+  {
+    term: '版本快照',
+    desc: '保存会整体替换节点与依赖并递增 DAG 版本；已有运行按触发时的定义快照执行，不受后续编辑影响。',
+  },
+  {
+    term: '触发运行',
+    desc: '触发后可查看拓扑图、时间线、重跑与节点级操作；同一 DAG 同时只允许一个活跃运行。',
+  },
+]
 
 onMounted(async () => {
   await initialize()
@@ -71,18 +96,17 @@ async function initialize(): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">04 / 作业 DAG · DEFINITIONS</div>
         <h1 class="page-title">作业 DAG 定义</h1>
-        <p class="page-subtitle">
-          当前团队：<strong>{{ teamStore.currentTeamName }}</strong>。作业 DAG 归属于代码库；节点通过依赖边组成执行前依赖关系，在单次 DAG
-          运行内按依赖顺序执行，仅支持手动触发运行。
-        </p>
       </div>
       <div class="page-actions">
         <el-button type="primary" plain @click="router.push('/dag-runs')">查看 DAG 运行</el-button>
         <el-button :loading="loading" @click="initialize">刷新</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="loadError" class="hint-box danger">
       {{ loadError }}

@@ -256,7 +256,7 @@ async function remove(item: Requirement): Promise<void> {
 }
 
 .field em {
-  color: #dc2626;
+  color: var(--dwm-primary);
   font-style: normal;
 }
 </style>

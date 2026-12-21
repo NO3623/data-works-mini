@@ -339,11 +339,6 @@ function openRepo(item: Repository): void {
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="hint-box info" style="margin-top: 10px">
-        软删除：空代码库可软删除，30 天内可按代码库 ID 恢复。强制删除（仅 OWNER）：仅物理删除平台记录（脚本、元数据、样例、作业 DAG），不会删除
-        Hive 上的库表数据，需二次确认。后端列表接口只返回未删除的代码库，因此「恢复已删除代码库」需手动输入代码库 ID。
-      </div>
     </div>
 
     <el-dialog
@@ -353,6 +348,9 @@ function openRepo(item: Repository): void {
       :close-on-click-modal="false"
     >
       <form class="dialog-form" @submit.prevent="submit">
+        <div class="dialog-guide">
+          提交 HQL 执行时未指定连接则使用默认连接；作业 DAG 节点需在节点上显式指定连接。
+        </div>
         <label class="field">
           <span>代码库名称 <em>*</em></span>
           <el-input v-model="form.name" maxlength="128" placeholder="例如：销售日报代码库" />
@@ -371,7 +369,6 @@ function openRepo(item: Repository): void {
               :value="String(conn.id)"
             />
           </el-select>
-          <span class="field-tip">提交 HQL 执行时未指定连接则使用默认连接；作业 DAG 节点需显式指定连接</span>
         </label>
         <div v-if="formError" class="hint-box danger">{{ formError }}</div>
       </form>
@@ -385,7 +382,7 @@ function openRepo(item: Repository): void {
 
     <el-dialog v-model="copyVisible" title="复制代码库" width="500px" :close-on-click-modal="false">
       <form class="dialog-form" @submit.prevent="submitCopy">
-        <div class="hint-box info">
+        <div class="dialog-guide">
           复制源：<strong>{{ copySource?.name }}</strong>。将复制脚本（含当前版本内容）、表元数据与作业 DAG 到同团队的目标项目；不会复制样例与运行记录。
         </div>
         <label class="field">
@@ -408,7 +405,7 @@ function openRepo(item: Repository): void {
 
     <el-dialog v-model="restoreVisible" title="恢复已删除代码库" width="460px" :close-on-click-modal="false">
       <form class="dialog-form" @submit.prevent="submitRestore">
-        <div class="hint-box info">
+        <div class="dialog-guide">
           后端列表接口不返回已软删除的代码库；请输入要恢复的代码库 ID（须属于当前项目且删除时间在 30 天内）。
         </div>
         <label class="field">
@@ -441,12 +438,7 @@ function openRepo(item: Repository): void {
 }
 
 .field em {
-  color: #dc2626;
+  color: var(--dwm-primary);
   font-style: normal;
-}
-
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
 }
 </style>

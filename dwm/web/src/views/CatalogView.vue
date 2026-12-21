@@ -8,6 +8,7 @@ import * as catalogApi from '@/api/catalog'
 import * as executionApi from '@/api/execution'
 import StatusTag from '@/components/StatusTag.vue'
 import ResultTable from '@/components/ResultTable.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { ApiError, describeError } from '@/utils/http'
 import { errorCodeLabel, waitReasonLabel } from '@/utils/labels'
@@ -65,6 +66,30 @@ const sampleActive = computed(() => {
   return isActiveTaskStatus(sampleTask.value.status)
 })
 const sampleStatusText = computed(() => (sampleTask.value?.status ?? '').toUpperCase())
+
+const guideLead = computed(
+  () =>
+    `选择当前团队 ${teamStore.currentTeamName} 的连接，浏览有团队库前缀的数据库与表，查看列 / 分区 / DDL，并可提交采样查询。元数据带 60 秒缓存；采样以 READ 任务进入共享执行队列。`,
+)
+
+const guidePoints = [
+  {
+    term: '浏览范围',
+    desc: '仅展示带当前团队前缀（teamcode_）的数据库；未发现时请确认所选连接可用且团队 code 正确。',
+  },
+  {
+    term: '元数据缓存',
+    desc: '数据库 / 表 / 列 / 分区 / DDL 元数据带 60 秒缓存；点击「重新加载元数据」可刷新当前表，Hive 不可用时返回 503 HIVE_UNAVAILABLE。',
+  },
+  {
+    term: '采样规则',
+    desc: '采样以 SELECT * ... LIMIT N 提交为 READ 任务，走共享执行队列；排队受全局槽位、团队配额、代码库配额、堆压力保护等约束，等待原因实时显示；默认 100 行，最大 500 行。',
+  },
+  {
+    term: '权限与刷新',
+    desc: '采样提交需要 DEVELOPER 及以上角色，其他角色仅可浏览元数据；采样任务进行中每 1.5 秒自动刷新状态，成功后展示结果表格预览。',
+  },
+]
 
 onMounted(async () => {
   await loadConnections()
@@ -306,17 +331,16 @@ function openSampleTask(): void {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">02 / 数据接入 · CATALOG</div>
         <h1 class="page-title">集群数据查询</h1>
-        <p class="page-subtitle">
-          选择当前团队 <strong>{{ teamStore.currentTeamName }}</strong> 的连接，浏览有团队库前缀的数据库与表，查看列 / 分区 / DDL，并可提交采样查询。
-          元数据带 60 秒缓存；采样以 READ 任务进入共享执行队列。
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="databasesLoading" @click="loadDatabases">刷新数据库</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="connectionsError" class="hint-box danger">
       {{ connectionsError }}
@@ -460,7 +484,7 @@ function openSampleTask(): void {
           <div class="sample-panel">
             <div class="sample-head">
               <div class="panel-title" style="margin: 0">
-                <span>数据采样 <span class="sub">SELECT * ... LIMIT N，以 READ 任务进入共享执行队列</span></span>
+                <span>数据采样</span>
               </div>
               <div class="toolbar">
                 <span class="muted" style="font-size: 12px">行数</span>
@@ -476,13 +500,6 @@ function openSampleTask(): void {
                   提交采样
                 </el-button>
               </div>
-            </div>
-
-            <div v-if="!canSample" class="hint-box info" style="margin-top: 8px">
-              采样提交需要 DEVELOPER 及以上角色；当前角色（{{ teamStore.isAdmin ? '平台 ADMIN' : teamStore.currentRole }}）仅可浏览元数据。
-            </div>
-            <div v-else class="hint-box info" style="margin-top: 8px">
-              采样走共享执行队列（READ 任务）：排队时受全局槽位、团队配额、代码库配额、堆压力保护等约束，等待原因会在下方实时显示；默认 100 行，最大 500 行。
             </div>
 
             <div v-if="sampleError" class="hint-box danger" style="margin-top: 8px">{{ sampleError }}</div>
@@ -561,21 +578,22 @@ function openSampleTask(): void {
 
 .list-item {
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
   font-size: 12.5px;
   border: 1px solid transparent;
   word-break: break-all;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .list-item:hover {
-  background: #f1f6ff;
+  background: var(--dwm-panel-alt);
 }
 
 .list-item.active {
-  background: #e8f1ff;
-  border-color: #2563eb;
-  color: #1d4ed8;
+  background: var(--dwm-primary-soft);
+  border-color: var(--dwm-primary);
+  color: var(--dwm-primary);
   font-weight: 700;
 }
 
@@ -640,9 +658,9 @@ function openSampleTask(): void {
 
 .sample-status {
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 10px 12px;
-  background: #fbfcfe;
+  background: var(--dwm-panel-alt);
 }
 
 .sample-status-line {
@@ -654,7 +672,7 @@ function openSampleTask(): void {
 }
 
 .wait-text {
-  color: #b54708;
+  color: #a63c12;
   font-weight: 600;
   font-size: 12.5px;
 }

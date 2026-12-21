@@ -31,23 +31,23 @@ const TICKS = 5
 function statusColor(status: string): string {
   switch (status.toUpperCase()) {
     case 'SUCCESS':
-      return '#16a34a'
+      return '#2f7d4f'
     case 'FAILED':
-      return '#dc2626'
+      return '#a3221a'
     case 'RUNNING':
-      return '#2563eb'
+      return '#2c4a7a'
     case 'QUEUED':
-      return '#d97706'
+      return '#b7791f'
     case 'INTERRUPTED':
-      return '#7c3aed'
+      return '#5c3a8f'
     case 'CANCELLED':
-      return '#64748b'
+      return '#8a8578'
     case 'SKIPPED':
-      return '#94a3b8'
+      return '#a8a294'
     case 'BLOCKED':
-      return '#d97706'
+      return '#b7791f'
     default:
-      return '#cbd5e1'
+      return '#d8d0bf'
   }
 }
 
@@ -251,11 +251,11 @@ const model = computed(() => {
 }
 
 .lg-queued {
-  background: #fde68a;
+  background: #f3dfa6;
 }
 
 .lg-running {
-  background: linear-gradient(90deg, #16a34a, #2563eb);
+  background: linear-gradient(90deg, #2f7d4f, #2c4a7a);
 }
 
 .timeline-axis {
@@ -338,14 +338,14 @@ const model = computed(() => {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: #eef2f7;
+  background: #e9e1d0;
 }
 
 .bar {
   position: absolute;
   top: 7px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: 3px;
   min-width: 3px;
   transition: filter 0.12s ease;
   cursor: default;
@@ -358,8 +358,8 @@ const model = computed(() => {
 .bar-queued {
   top: 11px;
   height: 6px;
-  background: #fde68a;
-  border: 1px solid #f59e0b;
+  background: #f6ead0;
+  border: 1px solid #b7791f;
   opacity: 0.9;
 }
 
@@ -370,7 +370,7 @@ const model = computed(() => {
 .row-duration {
   flex: 0 0 64px;
   text-align: right;
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--dwm-font-mono);
   font-size: 11.5px;
   color: var(--dwm-text-secondary);
   white-space: nowrap;

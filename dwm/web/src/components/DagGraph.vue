@@ -38,23 +38,23 @@ interface PositionedEdge {
 function statusColors(status: string): { fill: string; stroke: string; text: string; dashed: boolean } {
   switch (status.toUpperCase()) {
     case 'SUCCESS':
-      return { fill: '#e8f8ee', stroke: '#16a34a', text: '#166534', dashed: false }
+      return { fill: '#e6f2e7', stroke: '#2f7d4f', text: '#1f5b36', dashed: false }
     case 'FAILED':
-      return { fill: '#fdeceb', stroke: '#dc2626', text: '#991b1b', dashed: false }
+      return { fill: '#f8e4e0', stroke: '#a3221a', text: '#8f1d14', dashed: false }
     case 'RUNNING':
-      return { fill: '#e8f1ff', stroke: '#2563eb', text: '#1e40af', dashed: false }
+      return { fill: '#e9eef6', stroke: '#2c4a7a', text: '#22364f', dashed: false }
     case 'QUEUED':
-      return { fill: '#fff7e0', stroke: '#d97706', text: '#92400e', dashed: false }
+      return { fill: '#fbf1d8', stroke: '#b7791f', text: '#6f4a00', dashed: false }
     case 'BLOCKED':
-      return { fill: '#fff7e0', stroke: '#d97706', text: '#92400e', dashed: true }
+      return { fill: '#fbf1d8', stroke: '#b7791f', text: '#6f4a00', dashed: true }
     case 'SKIPPED':
-      return { fill: '#f1f3f6', stroke: '#94a3b8', text: '#64748b', dashed: true }
+      return { fill: '#f1efe9', stroke: '#a8a294', text: '#6b665b', dashed: true }
     case 'CANCELLED':
-      return { fill: '#f1f3f6', stroke: '#64748b', text: '#475569', dashed: true }
+      return { fill: '#ece9e1', stroke: '#8a8578', text: '#5a564d', dashed: true }
     case 'INTERRUPTED':
-      return { fill: '#f3ecff', stroke: '#7c3aed', text: '#5b21b6', dashed: false }
+      return { fill: '#efe9f5', stroke: '#5c3a8f', text: '#4a2e73', dashed: false }
     default:
-      return { fill: '#ffffff', stroke: '#94a3b8', text: '#475467', dashed: false }
+      return { fill: '#faf6ec', stroke: '#c4b9a3', text: '#5a564d', dashed: false }
   }
 }
 
@@ -175,10 +175,10 @@ function nodeAria(node: GraphNodeView): string {
       >
         <defs>
           <marker id="dwm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" />
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#9c927f" />
           </marker>
           <marker id="dwm-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb" />
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#2c4a7a" />
           </marker>
         </defs>
 
@@ -188,7 +188,7 @@ function nodeAria(node: GraphNodeView): string {
             :key="edge.key"
             :d="edge.path"
             fill="none"
-            :stroke="edge.dimmed ? '#cbd5e1' : '#64748b'"
+            :stroke="edge.dimmed ? '#d8d0bf' : '#9c927f'"
             stroke-width="1.6"
             :stroke-dasharray="edge.dimmed ? '4 4' : undefined"
             :opacity="edge.dimmed ? 0.55 : 0.9"
@@ -214,16 +214,16 @@ function nodeAria(node: GraphNodeView): string {
             y="-4"
             :width="NODE_W + 8"
             :height="NODE_H + 8"
-            rx="12"
+            rx="8"
             fill="none"
-            stroke="#2563eb"
+            stroke="#c2411c"
             stroke-width="2"
-            opacity="0.35"
+            opacity="0.4"
           />
           <rect
             :width="NODE_W"
             :height="NODE_H"
-            rx="9"
+            rx="6"
             :fill="statusColors(item.node.status).fill"
             :stroke="statusColors(item.node.status).stroke"
             :stroke-width="selectedNodeId === item.node.nodeId ? 2.6 : 1.6"
@@ -235,7 +235,7 @@ function nodeAria(node: GraphNodeView): string {
             y="0"
             width="6"
             :height="NODE_H"
-            rx="3"
+            rx="2"
             :fill="statusColors(item.node.status).stroke"
             :opacity="item.node.status === 'RUNNING' ? 1 : 0.65"
           />
@@ -245,7 +245,7 @@ function nodeAria(node: GraphNodeView): string {
           <text x="16" y="42" class="node-status" :fill="statusColors(item.node.status).stroke">
             {{ dagNodeStatusMeta(item.node.status).label }}
           </text>
-          <text x="16" y="59" class="node-meta" fill="#64748b">
+          <text x="16" y="59" class="node-meta" fill="#8a8578">
             attempt {{ item.node.attempt }} · {{ item.node.taskId ? `任务 #${item.node.taskId}` : '无任务' }}
           </text>
           <circle
@@ -253,7 +253,7 @@ function nodeAria(node: GraphNodeView): string {
             :cx="NODE_W - 16"
             cy="16"
             r="5"
-            fill="#2563eb"
+            fill="#2c4a7a"
             class="pulse"
           />
         </g>
@@ -279,9 +279,9 @@ function nodeAria(node: GraphNodeView): string {
 .dag-graph-scroll {
   overflow: auto;
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
-  background: #fbfcfe;
-  background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+  border-radius: var(--dwm-radius);
+  background: var(--dwm-panel-alt);
+  background-image: radial-gradient(#ddd5c4 1px, transparent 1px);
   background-size: 18px 18px;
 }
 
@@ -301,7 +301,7 @@ function nodeAria(node: GraphNodeView): string {
 .node-name {
   font-size: 13px;
   font-weight: 700;
-  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--dwm-font-body);
 }
 
 .node-status {
@@ -311,7 +311,7 @@ function nodeAria(node: GraphNodeView): string {
 
 .node-meta {
   font-size: 10.5px;
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--dwm-font-mono);
 }
 
 .pulse {
@@ -346,7 +346,7 @@ function nodeAria(node: GraphNodeView): string {
 .legend-dot {
   width: 9px;
   height: 9px;
-  border-radius: 3px;
+  border-radius: 2px;
   display: inline-block;
 }
 
@@ -360,6 +360,6 @@ function nodeAria(node: GraphNodeView): string {
   text-align: center;
   color: var(--dwm-text-muted);
   border: 1px dashed var(--dwm-border);
-  border-radius: 8px;
+  border-radius: var(--dwm-radius);
 }
 </style>

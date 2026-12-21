@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Repository } from '@/types/api'
 import StatusTag from '@/components/StatusTag.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { useDagStore } from '@/stores/dag'
 import * as projectApi from '@/api/projects'
@@ -51,6 +52,26 @@ const lastLoadedText = computed(() =>
   dagStore.runsLastLoadedAt ? formatTimeShort(new Date(dagStore.runsLastLoadedAt).toISOString()) : '—',
 )
 const hasActive = computed(() => runs.value.some((run) => isActiveRunStatus(run.status)))
+
+const guideLead = computed(
+  () =>
+    `当前团队：${teamStore.currentTeamName}。每次触发或重跑作业 DAG 都会生成一条 DAG 运行记录，按触发时的定义快照执行。`,
+)
+
+const guidePoints = [
+  {
+    term: '状态说明',
+    desc: 'PAUSED 仅在 PAUSE_ON_FAILURE 策略下出现（不是终态，等待重试/跳过/取消）；PARTIAL_SUCCESS 表示 CONTINUE_ON_FAILURE 策略下有节点失败但其余分支已完成，与 SUCCESS（全部成功）不同。',
+  },
+  {
+    term: '过滤与刷新',
+    desc: '可按状态、代码库或 DAG ID 过滤；开启自动刷新后每 4 秒刷新一次（仅页面可见时），活跃运行实时更新耗时。',
+  },
+  {
+    term: '触发与重跑',
+    desc: '每次触发或重跑都会生成新的运行记录；同一 DAG 同时只允许一个活跃运行，重跑不改变原运行记录。',
+  },
+]
 
 onMounted(async () => {
   dagStore.reset()
@@ -149,16 +170,16 @@ function openRun(runId: number): void {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">04 / 作业 DAG · RUNS</div>
         <h1 class="page-title">DAG 运行</h1>
-        <p class="page-subtitle">
-          当前团队：<strong>{{ teamStore.currentTeamName }}</strong>。每次触发或重跑作业 DAG 都会生成一条 DAG 运行记录，按触发时的定义快照执行。
-        </p>
       </div>
       <div class="page-actions">
         <el-button type="primary" plain @click="router.push('/dags')">作业 DAG 定义</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div class="panel">
       <div class="toolbar" style="margin-bottom: 12px">
@@ -220,7 +241,7 @@ function openRun(runId: number): void {
             <div>触发人 ID：{{ scope.row.triggeredBy ?? '—' }}</div>
             <div v-if="scope.row.rerunOf" class="rerun-info">
               <el-link type="primary" :underline="false" @click="openRun(scope.row.rerunOf)">
-                重跑自 #{scope.row.rerunOf}
+                重跑自 #{{ scope.row.rerunOf }}
               </el-link>
               <span class="muted"> · {{ rerunModeLabel(scope.row.rerunMode) }}</span>
             </div>
@@ -241,23 +262,20 @@ function openRun(runId: number): void {
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="hint-box info" style="margin-top: 10px">
-        状态说明：PAUSED 仅在 PAUSE_ON_FAILURE 策略下出现（不是终态，等待重试/跳过/取消）；PARTIAL_SUCCESS 表示 CONTINUE_ON_FAILURE
-        策略下有节点失败但其余分支已完成，与 SUCCESS（全部成功）不同。
-      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .active-tip {
-  font-size: 12px;
-  font-weight: 600;
-  color: #1d4ed8;
-  background: #e8f1ff;
-  border-radius: 999px;
-  padding: 1px 10px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #2c4a7a;
+  background: #e9eef6;
+  border: 1px solid #bccce4;
+  border-radius: 3px;
+  padding: 1px 8px;
 }
 
 .rerun-info {

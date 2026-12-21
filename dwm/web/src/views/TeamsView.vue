@@ -6,6 +6,7 @@ import type { Team } from '@/types/api'
 import { useTeamStore } from '@/stores/team'
 import { useUserStore } from '@/stores/user'
 import { describeError } from '@/utils/http'
+import PageGuide from '@/components/PageGuide.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,6 +24,31 @@ const createForm = reactive({ code: '', name: '', description: '' })
 const needTeam = computed(() => route.query.needTeam === '1' || teamStore.currentTeamId === null)
 const teams = computed(() => teamStore.teams)
 const currentTeamId = computed(() => teamStore.currentTeamId)
+
+const guideLead = computed(
+  () =>
+    '在多个团队之间切换；平台不设默认团队，所有团队资源请求都基于当前团队。' +
+    (userStore.isAdmin ? '平台 ADMIN 可查看全部团队并视同拥有全部角色。' : ''),
+)
+
+const guidePoints = [
+  {
+    term: '创建与角色',
+    desc: '新建团队后，创建者自动成为团队所有者（OWNER），可按用户 ID 添加成员并分配 OWNER / DEVELOPER / VIEWER 角色。',
+  },
+  {
+    term: '权限边界',
+    desc: '非团队成员访问团队资源会返回 404（不暴露资源是否存在）；成员角色不足会返回 403。',
+  },
+  {
+    term: '团队暂停',
+    desc: '团队暂停后，排队中的任务不会派发，等待原因显示为「团队已暂停」；恢复后自动继续，已运行任务不受影响。',
+  },
+  {
+    term: '执行策略',
+    desc: '团队执行策略（并发上限、队列上限等）由平台统一配置，暂未提供团队级配置接口，本页不提供该项设置。',
+  },
+]
 
 onMounted(async () => {
   await reload()
@@ -99,18 +125,17 @@ async function submitCreate(): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">01 / 工作台 · WORKSPACE</div>
         <h1 class="page-title">我的团队</h1>
-        <p class="page-subtitle">
-          你可以在多个团队之间切换；平台不设默认团队，所有团队资源请求都基于当前团队。
-          <template v-if="userStore.isAdmin">平台 ADMIN 可查看全部团队并视同拥有全部角色。</template>
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="reload">刷新</el-button>
         <el-button type="primary" @click="openCreate">创建团队</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="needTeam" class="hint-box info">
       尚未选择当前团队：请在下方列表中选择一个团队（点击「切换为当前团队」），或创建一个新团队开始使用。
@@ -164,22 +189,14 @@ async function submitCreate(): Promise<void> {
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">团队说明</div>
-      <div class="tips">
-        <div>· 新建团队后，创建者自动成为团队所有者（OWNER）。所有者可按用户 ID 添加成员并分配 OWNER / DEVELOPER / VIEWER 角色。</div>
-        <div>· 非团队成员访问团队资源会返回 404（不暴露资源是否存在）；成员角色不足会返回 403。</div>
-        <div>· 团队暂停后，该团队排队中的任务不会派发，等待原因显示为「团队已暂停」；恢复后自动继续。</div>
-        <div>· 团队执行策略（如并发上限）暂未提供配置接口，由平台配置统一管理，本页不提供该项设置。</div>
-      </div>
-    </div>
-
     <el-dialog v-model="createVisible" title="创建团队" width="480px" :close-on-click-modal="false">
+      <div class="dialog-guide">
+        <strong>团队 code</strong> 用于团队库前缀（如 teamcode_dbname），需以小写字母开头，仅含小写字母、数字、下划线，长度 2–21，创建后不可修改。
+      </div>
       <form class="dialog-form" @submit.prevent="submitCreate">
         <label class="field">
           <span>团队 code <em>*</em></span>
           <el-input v-model="createForm.code" placeholder="小写字母开头，如 sales_bi" maxlength="21" show-word-limit />
-          <span class="field-tip">用于团队库前缀（如 teamcode_dbname），创建后不可修改</span>
         </label>
         <label class="field">
           <span>团队名称 <em>*</em></span>
@@ -205,24 +222,37 @@ async function submitCreate(): Promise<void> {
 }
 
 .team-card {
+  position: relative;
   border: 1px solid var(--dwm-border);
-  border-radius: 10px;
+  border-radius: var(--dwm-radius);
   padding: 14px 16px;
-  background: #fff;
+  background: var(--dwm-panel);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 2px 2px 0 rgba(23, 24, 28, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .team-card:hover {
-  border-color: #bfd5ff;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+  border-color: var(--dwm-border-strong);
+  box-shadow: 4px 4px 0 rgba(23, 24, 28, 0.08);
+  transform: translateY(-1px);
 }
 
 .team-card.current {
-  border-color: #2563eb;
-  background: linear-gradient(180deg, #f5f9ff, #ffffff);
+  border-color: var(--dwm-primary);
+  box-shadow: 4px 4px 0 rgba(194, 65, 28, 0.14);
+}
+
+.team-card.current::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  background: var(--dwm-primary);
 }
 
 .team-card-head {
@@ -233,7 +263,8 @@ async function submitCreate(): Promise<void> {
 }
 
 .team-name {
-  font-size: 15px;
+  font-family: var(--dwm-font-display);
+  font-size: 17px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -242,18 +273,21 @@ async function submitCreate(): Promise<void> {
 }
 
 .current-badge {
+  font-family: var(--dwm-font-body);
   font-size: 11px;
-  font-weight: 600;
-  color: #1d4ed8;
-  background: #e8f1ff;
-  border-radius: 999px;
-  padding: 1px 8px;
+  font-weight: 700;
+  color: var(--dwm-primary);
+  background: var(--dwm-primary-soft);
+  border: 1px solid #e5b9a6;
+  border-radius: 3px;
+  padding: 1px 6px;
 }
 
 .team-code {
   color: var(--dwm-text-secondary);
-  background: #f1f5f9;
-  border-radius: 4px;
+  background: var(--dwm-panel-alt);
+  border: 1px solid var(--dwm-border);
+  border-radius: 3px;
   padding: 1px 6px;
 }
 
@@ -266,7 +300,8 @@ async function submitCreate(): Promise<void> {
 .team-meta {
   display: flex;
   gap: 12px;
-  font-size: 12px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11px;
   color: var(--dwm-text-muted);
 }
 
@@ -278,12 +313,8 @@ async function submitCreate(): Promise<void> {
   display: flex;
   gap: 8px;
   margin-top: 2px;
-}
-
-.tips {
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-  line-height: 1.9;
+  padding-top: 10px;
+  border-top: 1px dashed var(--dwm-border);
 }
 
 .dialog-form {
@@ -292,21 +323,8 @@ async function submitCreate(): Promise<void> {
   gap: 14px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-}
-
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
-}
-
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
 }
 </style>

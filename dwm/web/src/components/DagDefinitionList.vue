@@ -245,11 +245,6 @@ function nodeSummary(dag: DagView): string {
       </el-table-column>
     </el-table>
 
-    <div class="hint-box info" style="margin-top: 10px">
-      本页仅管理「执行前依赖」的作业 DAG：节点按依赖关系在单次 DAG 运行内依次执行，仅支持手动触发运行。节点可引用当前团队代码库中的 HQL
-      脚本或内联 SQL；每个节点必须指定执行连接。触发运行后可查看拓扑图、时间线、重跑与节点级操作。
-    </div>
-
     <DagEditorDialog
       v-model="editorVisible"
       :team-id="teamId"

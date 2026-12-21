@@ -358,9 +358,6 @@ async function submitCreate(): Promise<void> {
             <div class="pane-label">版本 v{{ versionViewNo }} 内容预览（只读）</div>
             <MarkdownPreview :source="versionContent" empty-text="该版本暂无内容" />
           </div>
-          <div class="muted" style="font-size: 12px; margin-top: 6px">
-            说明：后端未提供版本列表接口，这里按最新版本号倒序列出 1..latestVersionNo 并逐次查询版本内容。回滚不会删除历史版本，而是生成一个新版本。
-          </div>
         </div>
       </template>
       <el-empty v-else description="请选择左侧设计文档，或新建一篇设计文档" />
@@ -443,19 +440,21 @@ async function submitCreate(): Promise<void> {
 .doc-item {
   padding: 8px 10px;
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: var(--dwm-radius);
+  background: var(--dwm-panel);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .doc-item:hover {
-  border-color: #bfd5ff;
-  background: #f8fbff;
+  border-color: var(--dwm-border-strong);
+  background: var(--dwm-panel-alt);
 }
 
 .doc-item.active {
-  border-color: #2563eb;
-  background: #f0f6ff;
+  border-color: var(--dwm-primary);
+  background: var(--dwm-primary-soft);
+  box-shadow: inset 3px 0 0 var(--dwm-primary);
 }
 
 .doc-item-title {
@@ -495,6 +494,7 @@ async function submitCreate(): Promise<void> {
 .doc-title {
   font-size: 17px;
   font-weight: 700;
+  font-family: var(--dwm-font-display);
 }
 
 .doc-meta {
@@ -504,11 +504,11 @@ async function submitCreate(): Promise<void> {
 
 .dirty-flag {
   margin-left: 8px;
-  color: #b54708;
-  background: #fff7e0;
-  border: 1px solid #fbd98a;
-  border-radius: 999px;
-  padding: 0 8px;
+  color: #8a5600;
+  background: #fbf1d8;
+  border: 1px solid #e4c98f;
+  border-radius: 4px;
+  padding: 0 6px;
   font-weight: 600;
 }
 
@@ -533,9 +533,9 @@ async function submitCreate(): Promise<void> {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: var(--dwm-radius);
   padding: 10px 14px;
-  background: #fff;
+  background: var(--dwm-panel);
   max-height: 540px;
   overflow: auto;
 }
@@ -563,9 +563,9 @@ async function submitCreate(): Promise<void> {
 
 .version-body {
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: var(--dwm-radius);
   padding: 10px 14px;
-  background: #fbfcfe;
+  background: var(--dwm-panel-alt);
   max-height: 300px;
   overflow: auto;
 }
@@ -591,7 +591,7 @@ async function submitCreate(): Promise<void> {
 }
 
 .field em {
-  color: #dc2626;
+  color: var(--dwm-primary);
   font-style: normal;
 }
 </style>

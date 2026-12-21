@@ -8,6 +8,7 @@ import * as connectionApi from '@/api/connections'
 import RequirementPanel from '@/components/project/RequirementPanel.vue'
 import DesignDocPanel from '@/components/project/DesignDocPanel.vue'
 import RepositoryPanel from '@/components/project/RepositoryPanel.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
 
@@ -30,6 +31,31 @@ const activeTab = ref<'requirements' | 'docs' | 'repos'>('requirements')
 
 const canEdit = computed(() => teamStore.can('DEVELOPER'))
 const canForce = computed(() => teamStore.can('OWNER'))
+
+const guideLead = computed(() => {
+  const desc = project.value?.description || '暂无项目描述'
+  if (!project.value) return desc
+  return `${desc} · 负责人 ID ${project.value.ownerId ?? '—'} · 当前团队 ${teamStore.currentTeamName}`
+})
+
+const guidePoints = [
+  {
+    term: '需求',
+    desc: '管理项目需求条目（编号、标题、描述、状态与负责人），可作为设计文档的关联依据。',
+  },
+  {
+    term: '设计文档',
+    desc: '使用 Markdown 编写，支持分栏编辑/预览、保存新版本与回滚；预览安全渲染，不执行原始 HTML。版本按最新版本号倒序列出，回滚会生成新版本而不删除历史。',
+  },
+  {
+    term: '代码库',
+    desc: '代码库归属于项目，承载 HQL 脚本、表元数据与数据样例、作业 DAG。复制会复制脚本（含当前版本）、表元数据与作业 DAG，不复制样例与运行记录。',
+  },
+  {
+    term: '权限与删除',
+    desc: '新建/编辑需要 DEVELOPER 及以上角色。软删除仅限空代码库，30 天内可按 ID 恢复（列表不返回已删除代码库，需手动输入 ID）；强制删除仅 OWNER 可操作，只物理删除平台记录，不会删除 Hive 上的库表数据。',
+  },
+]
 
 onMounted(async () => {
   await loadAll()
@@ -75,26 +101,25 @@ async function reloadRequirements(): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
-        <div class="muted" style="font-size: 12px; margin-bottom: 4px">
+      <div class="page-heading">
+        <div class="breadcrumb">
           <el-link :underline="false" @click="router.push('/projects')">项目</el-link>
-          <span> / </span>
+          <span>/</span>
           <span>项目详情</span>
         </div>
+        <div class="page-eyebrow" style="margin-top: 6px">03 / 研发资产 · PROJECT</div>
         <h1 class="page-title">
           {{ project?.name ?? '项目详情' }}
-          <span v-if="project" class="mono muted" style="font-size: 13px; font-weight: 400; margin-left: 8px">{{ project.code }}</span>
+          <span v-if="project" class="title-sub">{{ project.code }}</span>
         </h1>
-        <p class="page-subtitle">
-          {{ project?.description || '暂无项目描述' }}
-          <span v-if="project" class="muted"> · 负责人 ID {{ project.ownerId ?? '—' }} · 当前团队 {{ teamStore.currentTeamName }}</span>
-        </p>
       </div>
       <div class="page-actions">
         <el-button @click="loadAll">刷新</el-button>
         <el-button @click="router.push('/projects')">返回项目列表</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="loadError" class="hint-box danger">
       {{ loadError }}

@@ -88,14 +88,14 @@ function onKeydown(event: KeyboardEvent): void {
 <style scoped>
 .sql-editor {
   border: 1px solid var(--dwm-border-strong);
-  border-radius: 8px;
+  border-radius: var(--dwm-radius);
   overflow: hidden;
-  background: #0f172a;
+  background: var(--dwm-ink);
 }
 
 .sql-editor:focus-within {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+  border-color: var(--dwm-primary);
+  box-shadow: 0 0 0 2px rgba(194, 65, 28, 0.22);
 }
 
 .editor-body {
@@ -108,9 +108,9 @@ function onKeydown(event: KeyboardEvent): void {
   flex: 0 0 46px;
   padding: 10px 8px 10px 0;
   text-align: right;
-  color: #64748b;
-  background: #0b1222;
-  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  color: #6f6b60;
+  background: #101114;
+  font-family: var(--dwm-font-mono);
   font-size: 12.5px;
   line-height: 21px;
   user-select: none;
@@ -130,9 +130,9 @@ function onKeydown(event: KeyboardEvent): void {
   outline: none;
   resize: vertical;
   background: transparent;
-  color: #e2e8f0;
-  caret-color: #93c5fd;
-  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  color: #e8e3d8;
+  caret-color: #e06a44;
+  font-family: var(--dwm-font-mono);
   font-size: 13px;
   line-height: 21px;
   white-space: pre;
@@ -141,7 +141,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .editor-textarea::placeholder {
-  color: #64748b;
+  color: #6f6b60;
 }
 
 .sql-editor.disabled {
@@ -152,9 +152,10 @@ function onKeydown(event: KeyboardEvent): void {
   display: flex;
   justify-content: space-between;
   padding: 5px 10px;
-  background: #0b1222;
-  color: #7c8aa0;
+  background: #101114;
+  color: #8c8779;
+  font-family: var(--dwm-font-mono);
   font-size: 11px;
-  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  border-top: 1px solid rgba(255, 253, 248, 0.08);
 }
 </style>

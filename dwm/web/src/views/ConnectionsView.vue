@@ -6,6 +6,7 @@ import * as connectionApi from '@/api/connections'
 import { useTeamStore } from '@/stores/team'
 import { ApiError, describeError } from '@/utils/http'
 import { roleLabel } from '@/utils/labels'
+import PageGuide from '@/components/PageGuide.vue'
 
 const teamStore = useTeamStore()
 
@@ -35,7 +36,27 @@ const canManage = computed(() => teamStore.can('OWNER'))
 const canView = computed(() => teamStore.can('VIEWER'))
 const teamId = computed(() => teamStore.currentTeamId)
 
-const hostHint = '示例：jdbc:hive2://host.docker.internal:10000/default（仅允许服务端白名单内的主机端口）'
+const guideLead =
+  '管理当前团队的 Hive 连接（HS2）。密码只写不回显，服务端使用主密钥加密存储；测试连接会实际解密并尝试建立 JDBC 连接。'
+
+const guidePoints = [
+  {
+    term: '协议与白名单',
+    desc: 'JDBC URL 仅允许 jdbc:hive2:// 协议，主机端口需在服务端白名单（dwm.connections.allowed-hosts）内，否则返回 400 HOST_NOT_ALLOWED；不得内嵌 username / password 等敏感参数。',
+  },
+  {
+    term: '密码与凭据',
+    desc: '密码只写不回显：编辑时不展示原密码，留空表示保持原密码；凭据由主密钥加密存储（密钥版本见列表接口返回的 keyVersion）。',
+  },
+  {
+    term: '重加密保护',
+    desc: '密钥重加密进行期间创建/修改连接会返回 409 REENCRYPT_IN_PROGRESS，请等待重加密完成后重试。',
+  },
+  {
+    term: '缓存与审计',
+    desc: '连接修改/删除后元数据缓存立即失效；连接的新增、修改、删除均记录审计日志。',
+  },
+]
 
 onMounted(async () => {
   await reload()
@@ -194,17 +215,17 @@ async function remove(item: ConnectionView): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">02 / 数据接入 · CONNECTIONS</div>
         <h1 class="page-title">连接管理</h1>
-        <p class="page-subtitle">
-          管理当前团队的 Hive 连接（HS2）。密码只写不回显，服务端使用主密钥加密存储；测试连接会实际解密并尝试建立 JDBC 连接。
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="reload">刷新</el-button>
         <el-button v-if="canManage" type="primary" @click="openCreate">新建连接</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="!canManage" class="hint-box info">
       仅团队所有者（OWNER）或平台 ADMIN 可以新建、编辑、删除连接；当前你的有效角色为
@@ -219,7 +240,6 @@ async function remove(item: ConnectionView): Promise<void> {
     <div class="panel">
       <div class="panel-title">
         <span>连接列表 <span class="sub">共 {{ items.length }} 个</span></span>
-        <span class="muted" style="font-size: 12px">凭据加密存储 · 密码不回显 · 修改时留空表示保持原密码</span>
       </div>
       <el-table v-loading="loading" :data="items" border size="small" :empty-text="canView ? '暂无连接，点击右上角「新建连接」开始' : '无权查看'">
         <el-table-column prop="id" label="ID" width="64" />
@@ -289,22 +309,16 @@ async function remove(item: ConnectionView): Promise<void> {
       </el-table>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">填写提示</div>
-      <div class="tips">
-        <div>· JDBC URL 仅允许 <code>jdbc:hive2://</code> 协议，且不得内嵌 username / password 等敏感参数（敏感参数需填写在专用凭据字段）。</div>
-        <div>· 主机端口需在服务端白名单（<code>dwm.connections.allowed-hosts</code>）内，否则返回 400 <code>HOST_NOT_ALLOWED</code>。</div>
-        <div>· 密钥重加密进行期间创建/修改连接会返回 409 <code>REENCRYPT_IN_PROGRESS</code>，请稍后重试。</div>
-        <div>· 连接修改/删除后，元数据缓存会立即失效；连接的新增、修改、删除均记录审计日志。</div>
-      </div>
-    </div>
-
     <el-dialog
       v-model="dialogVisible"
       :title="dialogMode === 'create' ? '新建连接' : '编辑连接'"
       width="600px"
       :close-on-click-modal="false"
     >
+      <div class="dialog-guide">
+        <strong>密码只写不回显：</strong>编辑时不展示原密码，留空表示保持原密码；服务端使用主密钥加密后存储。
+        JDBC URL 仅允许 <code>jdbc:hive2://</code>（主机端口需在服务端白名单内）；附加参数不得包含 password / username / token / secret 等敏感键。
+      </div>
       <form class="dialog-form" @submit.prevent="submit">
         <div class="form-row">
           <label class="field">
@@ -319,7 +333,6 @@ async function remove(item: ConnectionView): Promise<void> {
         <label class="field">
           <span>JDBC URL <em>*</em></span>
           <el-input v-model="form.jdbcUrl" placeholder="jdbc:hive2://host.docker.internal:10000/default" />
-          <span class="field-tip">{{ hostHint }}</span>
         </label>
         <div class="form-row">
           <label class="field">
@@ -337,9 +350,6 @@ async function remove(item: ConnectionView): Promise<void> {
             />
           </label>
         </div>
-        <div class="hint-box info">
-          密码只写不回显：编辑时不会展示原密码，留空表示保持原密码；服务端使用主密钥加密后存储（当前密钥版本见列表接口返回的 keyVersion）。
-        </div>
         <label class="field">
           <span>启用</span>
           <el-switch v-model="form.enabled" active-text="启用" inactive-text="停用" />
@@ -347,7 +357,6 @@ async function remove(item: ConnectionView): Promise<void> {
         <label class="field">
           <span>附加参数（JSON 对象，可选）</span>
           <el-input v-model="extraParamsText" type="textarea" :rows="3" class="mono" placeholder='{"key":"value"}' />
-          <span class="field-tip">不得包含 password / username / token / secret 等敏感键（会被服务端 400 拒绝）</span>
         </label>
         <div v-if="formError" class="hint-box danger">{{ formError }}</div>
       </form>
@@ -362,19 +371,6 @@ async function remove(item: ConnectionView): Promise<void> {
 </template>
 
 <style scoped>
-.tips {
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-  line-height: 1.9;
-}
-
-.tips code {
-  background: #eef2f7;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
 .test-text {
   margin-top: 4px;
   font-size: 12px;
@@ -383,11 +379,11 @@ async function remove(item: ConnectionView): Promise<void> {
 }
 
 .test-text.ok {
-  color: #15803d;
+  color: #1f6b3a;
 }
 
 .test-text.bad {
-  color: #b42318;
+  color: #a3221a;
 }
 
 .dialog-form {
@@ -402,21 +398,16 @@ async function remove(item: ConnectionView): Promise<void> {
   gap: 12px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-}
-
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
 }
 
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
+.dialog-guide code {
+  font-family: var(--dwm-font-mono);
+  font-size: 11.5px;
+  background: #efe8d8;
+  padding: 0 4px;
+  border-radius: 3px;
 }
 </style>

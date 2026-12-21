@@ -65,12 +65,12 @@ const teamRows = computed(() => {
 
 function barTone(key: string): string {
   const tone = taskStatusMeta(key).tone
-  if (tone === 'green') return '#16a34a'
-  if (tone === 'blue') return '#2563eb'
-  if (tone === 'amber') return '#d97706'
-  if (tone === 'red') return '#dc2626'
-  if (tone === 'purple') return '#7c3aed'
-  return '#94a3b8'
+  if (tone === 'green') return '#2f7d4f'
+  if (tone === 'blue') return '#2c4a7a'
+  if (tone === 'amber') return '#b7791f'
+  if (tone === 'red') return '#a3221a'
+  if (tone === 'purple') return '#5c3a8f'
+  return '#8a8578'
 }
 </script>
 
@@ -155,30 +155,33 @@ function barTone(key: string): string {
 
 .qb-metric {
   padding: 8px 12px;
-  border-radius: 8px;
-  background: #f7f9fc;
+  border-radius: var(--dwm-radius);
+  background: var(--dwm-panel-alt);
   border: 1px solid var(--dwm-border);
   display: flex;
   flex-direction: column;
 }
 
 .qb-metric-label {
-  font-size: 12px;
-  color: var(--dwm-text-secondary);
+  font-family: var(--dwm-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--dwm-text-muted);
 }
 
 .qb-metric-value {
-  font-size: 22px;
+  font-family: var(--dwm-font-display);
+  font-size: 23px;
   font-weight: 700;
   line-height: 1.3;
 }
 
 .qb-metric-value.tone-blue {
-  color: #1d4ed8;
+  color: #2c4a7a;
 }
 
 .qb-metric-value.tone-amber {
-  color: #b54708;
+  color: #8a5600;
 }
 
 .qb-section-title {
@@ -211,24 +214,24 @@ function barTone(key: string): string {
 
 .qb-bar-track {
   height: 12px;
-  background: #eef2f7;
-  border-radius: 4px;
+  background: #e9e1d0;
+  border-radius: 3px;
   overflow: hidden;
 }
 
 .qb-bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
   transition: width 0.25s ease;
 }
 
 .qb-bar-fill.wait {
-  background: repeating-linear-gradient(135deg, #f59e0b 0 6px, #fbbf24 6px 12px);
+  background: repeating-linear-gradient(135deg, #b7791f 0 6px, #d9a53a 6px 12px);
 }
 
 .qb-bar-count {
   text-align: right;
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--dwm-font-mono);
   font-weight: 600;
 }
 
@@ -243,8 +246,8 @@ function barTone(key: string): string {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  border-radius: 8px;
-  background: #f7f9fc;
+  border-radius: 5px;
+  background: var(--dwm-panel-alt);
   border: 1px solid var(--dwm-border);
   font-size: 12px;
 }
@@ -255,18 +258,18 @@ function barTone(key: string): string {
 
 .tag {
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: 3px;
   font-size: 11px;
   line-height: 18px;
 }
 
 .tag.queued {
-  background: #fff7e0;
-  color: #a15c00;
+  background: #fbf1d8;
+  color: #6f4a00;
 }
 
 .tag.active {
-  background: #e8f1ff;
-  color: #1d4ed8;
+  background: #e9eef6;
+  color: #22364f;
 }
 </style>

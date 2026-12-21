@@ -16,6 +16,13 @@ const errorText = ref('')
 const loginForm = reactive({ username: '', password: '' })
 const registerForm = reactive({ username: '', password: '', confirmPassword: '', displayName: '' })
 
+const heroPoints = [
+  'HQL 脚本资产化：版本、Diff、回滚',
+  'READ / WRITE 分类执行，共享队列与配额',
+  '作业 DAG 依赖编排、拓扑与时间线观测',
+  '集群数据查询、监控告警与运维指引留痕',
+]
+
 function safeRedirect(): string {
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
   return redirect && redirect.startsWith('/') && !redirect.startsWith('/login') ? redirect : '/teams'
@@ -83,21 +90,32 @@ async function handleRegister(): Promise<void> {
 
 <template>
   <div class="login-page">
+    <div class="login-grid" aria-hidden="true"></div>
     <div class="login-hero">
-      <div class="hero-badge">dwm</div>
+      <div class="hero-top">
+        <div class="hero-badge">dwm</div>
+        <div class="hero-kicker">
+          <span>DATA-WORKS-MINI</span>
+          <span class="hero-kicker-dim">ISSUE 01 / 数据开发作业平台</span>
+        </div>
+      </div>
       <h1>data-works-mini</h1>
       <p class="hero-sub">短尾猫 · 数据开发作业平台</p>
       <ul class="hero-points">
-        <li>HQL 脚本资产化：版本、Diff、回滚</li>
-        <li>READ / WRITE 分类执行，共享队列与配额</li>
-        <li>作业 DAG 依赖编排、拓扑与时间线观测</li>
-        <li>集群数据查询、监控告警与运维指引留痕</li>
+        <li v-for="(point, index) in heroPoints" :key="index">
+          <span class="point-num">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span class="point-text">{{ point }}</span>
+        </li>
       </ul>
-      <div class="hero-note">会话使用 HttpOnly Cookie 与 CSRF 令牌保护；凭据加密存储，页面不回显密码。</div>
+      <div class="hero-note">
+        <span class="note-mark" aria-hidden="true"></span>
+        <span>会话使用 HttpOnly Cookie 与 CSRF 令牌保护；凭据加密存储，页面不回显密码。</span>
+      </div>
     </div>
 
     <div class="login-card">
       <div class="card-head">
+        <div class="card-eyebrow">ACCESS / 账号入口</div>
         <h2>{{ tab === 'login' ? '登录' : '注册账号' }}</h2>
         <p class="muted">{{ tab === 'login' ? '使用本地账号登录平台' : '注册后需使用新账号登录；若管理员关闭本地注册将无法提交' }}</p>
       </div>
@@ -125,7 +143,7 @@ async function handleRegister(): Promise<void> {
             <el-button type="primary" size="large" native-type="submit" :loading="submitting" class="submit-btn">
               登录
             </el-button>
-            <div class="form-tip muted">首个管理员账号使用启动时配置的初始密码登录，登录后必须修改密码。</div>
+            <div class="form-tip">首个管理员账号使用启动时配置的初始密码登录，登录后必须修改密码。</div>
           </form>
         </el-tab-pane>
 
@@ -166,7 +184,7 @@ async function handleRegister(): Promise<void> {
             <el-button type="primary" size="large" native-type="submit" :loading="submitting" class="submit-btn">
               注册
             </el-button>
-            <div class="form-tip muted">注册接口可能被服务端关闭（返回 403），此时请联系管理员创建账号。</div>
+            <div class="form-tip">注册接口可能被服务端关闭（返回 403），此时请联系管理员创建账号。</div>
           </form>
         </el-tab-pane>
       </el-tabs>
@@ -176,74 +194,194 @@ async function handleRegister(): Promise<void> {
 
 <style scoped>
 .login-page {
+  position: relative;
   min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 48px;
-  padding: 32px;
-  background: radial-gradient(circle at 15% 15%, #1e3a8a 0%, #0f172a 45%, #0b1222 100%);
+  gap: 72px;
+  padding: 40px 32px;
+  overflow: hidden;
+  background-color: #141518;
+  background-image: radial-gradient(circle at 12% 8%, rgba(194, 65, 28, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(214, 196, 160, 0.08) 0%, transparent 45%);
+}
+
+.login-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(251, 247, 236, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(251, 247, 236, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.55) 100%);
 }
 
 .login-hero {
-  width: 420px;
-  color: #cbd5e1;
+  position: relative;
+  z-index: 1;
+  width: 440px;
+  color: #d8d2c4;
+  animation: hero-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 26px;
 }
 
 .hero-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  color: #fff;
-  font-weight: 800;
-  font-size: 20px;
-  letter-spacing: 1px;
-  margin-bottom: 18px;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--dwm-primary);
+  color: #fffdf8;
+  font-family: var(--dwm-font-display);
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: 0.02em;
+  box-shadow: 4px 4px 0 rgba(251, 247, 236, 0.16);
+}
+
+.hero-kicker {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--dwm-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #e3dccd;
+}
+
+.hero-kicker-dim {
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: #8f8a7d;
 }
 
 .login-hero h1 {
   margin: 0;
-  font-size: 30px;
-  color: #f8fafc;
-  letter-spacing: 0.5px;
+  font-family: var(--dwm-font-display);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+  color: #fbf7ec;
 }
 
 .hero-sub {
-  margin: 6px 0 22px;
-  color: #93c5fd;
+  margin: 12px 0 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(251, 247, 236, 0.16);
+  color: #e2a78e;
   font-size: 15px;
+  letter-spacing: 0.04em;
 }
 
 .hero-points {
-  margin: 0 0 22px;
-  padding-left: 18px;
-  line-height: 2;
-  font-size: 14px;
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+}
+
+.hero-points li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(251, 247, 236, 0.09);
+  font-size: 13.5px;
+  color: #d8d2c4;
+}
+
+.point-num {
+  flex: none;
+  font-family: var(--dwm-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e06a44;
 }
 
 .hero-note {
-  font-size: 12.5px;
-  color: #94a3b8;
-  border-left: 2px solid #3b82f6;
-  padding-left: 10px;
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
   line-height: 1.7;
+  color: #9b9588;
+}
+
+.note-mark {
+  flex: none;
+  width: 3px;
+  align-self: stretch;
+  background: var(--dwm-primary);
 }
 
 .login-card {
+  position: relative;
+  z-index: 1;
   width: 420px;
-  background: #fff;
-  border-radius: 16px;
+  background: #fffdf8;
+  border: 1px solid #2b2c30;
+  border-top: 4px solid var(--dwm-primary);
+  border-radius: 8px;
   padding: 26px 28px 24px;
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+  box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.32), 0 24px 60px rgba(0, 0, 0, 0.45);
+  animation: card-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-hero,
+  .login-card {
+    animation: none;
+  }
+}
+
+.card-eyebrow {
+  font-family: var(--dwm-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--dwm-primary);
+  margin-bottom: 4px;
 }
 
 .card-head h2 {
   margin: 0;
-  font-size: 22px;
+  font-family: var(--dwm-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--dwm-text);
 }
 
 .card-head p {
@@ -269,10 +407,14 @@ async function handleRegister(): Promise<void> {
 .submit-btn {
   width: 100%;
   margin-top: 4px;
+  letter-spacing: 0.04em;
 }
 
 .form-tip {
+  padding-left: 10px;
+  border-left: 2px solid var(--dwm-border-strong);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.65;
+  color: var(--dwm-text-muted);
 }
 </style>

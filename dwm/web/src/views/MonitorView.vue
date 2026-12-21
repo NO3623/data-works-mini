@@ -7,6 +7,7 @@ import * as monitorApi from '@/api/monitor'
 import * as opsApi from '@/api/ops'
 import QueueBoard from '@/components/QueueBoard.vue'
 import StatusTag from '@/components/StatusTag.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import { useTeamStore } from '@/stores/team'
 import { useUserStore } from '@/stores/user'
 import { describeError } from '@/utils/http'
@@ -68,6 +69,38 @@ const lastOverviewText = computed(() =>
   overviewLoadedAt.value ? formatTimeShort(new Date(overviewLoadedAt.value).toISOString()) : '—',
 )
 const opsRisk = computed(() => OPS_ACTION_RISK[opsForm.action] ?? '')
+
+const guideLead = computed(
+  () =>
+    `${globalView.value ? '全局视角（平台 ADMIN）' : `当前团队：${teamStore.currentTeamName}`}。只读监控 + 运维指引 + 危险动作审计留痕；页面每 5 秒自动刷新（可关闭）。`,
+)
+
+const guidePoints = [
+  {
+    term: '队列与等待原因',
+    desc: '等待原因：全局槽位（GLOBAL_SLOT）/ 团队配额（TEAM_QUOTA）/ 团队已暂停（TEAM_PAUSED）/ 代码库配额（REPOSITORY_QUOTA）/ DAG 并行配额（DAG_QUOTA）/ 等待锁（LOCK）/ 堆压力保护（HEAP_PRESSURE，仅拦截 READ 派发）。看板展示状态分布、等待原因分布与各团队排队/活跃。',
+  },
+  {
+    term: 'HS2 堆压力',
+    desc: '按 JMX 采集分为 NORMAL / WARN / CRITICAL / UNKNOWN；阈值：WARN ≥ 0.75 且持续 5 分钟，CRITICAL ≥ 0.90 时停止派发只读任务（READ），写任务不受该保护拦截。',
+  },
+  {
+    term: '告警类型',
+    desc: 'TEAM_ACTIVE_HIGH（团队活跃任务过高）/ DAG_STUCK（作业 DAG 运行卡住）/ HEAP_PRESSURE（堆压力告警）；卡住的 DAG 运行会单独列出未推进时长。',
+  },
+  {
+    term: '连接探活',
+    desc: '后台每 30 秒探活一次；平台 ADMIN 可切换全局视角查看全部团队连接，探活错误摘要已脱敏。',
+  },
+  {
+    term: '运维动作留痕',
+    desc: '危险动作仅记录审计留痕（executed=false），平台不执行任何清理、重启或备份命令；提交成功后右侧展示审计结果与人工执行指引，需由人工在维护窗口执行。',
+  },
+  {
+    term: 'Runbook 指引',
+    desc: '覆盖常见故障与危险动作说明；参考命令仅作展示（commandsDisplayOnly=true，autoExecuted=false），平台不会执行。',
+  },
+]
 
 onMounted(async () => {
   await Promise.all([loadOverview(), loadProbes(), loadRunbooks()])
@@ -233,12 +266,9 @@ async function submitOpsAction(): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">05 / 观测 · MONITOR &amp; OPS</div>
         <h1 class="page-title">监控与运维</h1>
-        <p class="page-subtitle">
-          {{ globalView ? '全局视角（平台 ADMIN）' : `当前团队：${teamStore.currentTeamName}` }}。只读监控 + 运维指引 +
-          危险动作审计留痕；页面每 5 秒自动刷新（可关闭）。
-        </p>
       </div>
       <div class="page-actions">
         <el-switch v-if="isAdmin" v-model="globalView" active-text="全局视角" inactive-text="团队视角" />
@@ -246,6 +276,8 @@ async function submitOpsAction(): Promise<void> {
         <el-button :loading="overviewLoading || probesLoading" @click="refreshAll">立即刷新</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="overviewError" class="hint-box danger">
       {{ overviewError }}
@@ -269,12 +301,12 @@ async function submitOpsAction(): Promise<void> {
         </div>
         <div class="stat-card">
           <div class="label">READ 活跃</div>
-          <div class="value" style="color: #1d4ed8">{{ overview.activeByType.READ ?? 0 }}</div>
+          <div class="value" style="color: #2c4a7a">{{ overview.activeByType.READ ?? 0 }}</div>
           <div class="hint">只读查询</div>
         </div>
         <div class="stat-card">
           <div class="label">WRITE 活跃</div>
-          <div class="value" style="color: #b54708">{{ overview.activeByType.WRITE ?? 0 }}</div>
+          <div class="value" style="color: #8a5600">{{ overview.activeByType.WRITE ?? 0 }}</div>
           <div class="hint">写入任务（全局写并发受控）</div>
         </div>
         <div class="stat-card">
@@ -309,7 +341,7 @@ async function submitOpsAction(): Promise<void> {
     <!-- ============================== 队列看板 ============================== -->
     <div v-if="overview" class="panel">
       <div class="panel-title">
-        <span>队列与并发看板 <span class="sub">状态分布 / 等待原因分布 / 各团队排队与活跃</span></span>
+        <span>队列与并发看板</span>
       </div>
       <QueueBoard
         :by-status="overview.tasksByStatus"
@@ -321,17 +353,13 @@ async function submitOpsAction(): Promise<void> {
         :active-by-team="overview.activeByTeam"
         :team-names="teamNames"
       />
-      <div class="hint-box info" style="margin-top: 12px">
-        等待原因说明：全局槽位（GLOBAL_SLOT）/ 团队配额（TEAM_QUOTA）/ 团队已暂停（TEAM_PAUSED）/ 代码库配额（REPOSITORY_QUOTA）/ DAG 并行配额（DAG_QUOTA）/
-        等待锁（LOCK）/ 堆压力保护（HEAP_PRESSURE，仅拦截 READ 派发）。
-      </div>
     </div>
 
     <!-- ============================== 堆压力与告警 ============================== -->
     <div class="split-2">
       <div v-if="overview" class="panel">
         <div class="panel-title">
-          <span>HS2 堆压力 <span class="sub">NORMAL / WARN / CRITICAL / UNKNOWN</span></span>
+          <span>HS2 堆压力</span>
         </div>
         <div v-if="heapList.length === 0" class="muted empty-block">暂无堆压力数据（可能未启用 JMX 探测或尚未完成首次采集）。</div>
         <div v-for="heap in heapList" :key="heap.host" class="heap-card">
@@ -358,14 +386,11 @@ async function submitOpsAction(): Promise<void> {
           </div>
           <div v-if="heap.reason" class="muted" style="font-size: 12px; margin-top: 4px">说明：{{ heap.reason }}</div>
         </div>
-        <div class="hint-box info" style="margin-top: 10px">
-          阈值：WARN ≥ 0.75 且持续 5 分钟；CRITICAL ≥ 0.90 时停止派发只读任务（READ），写任务不受该保护拦截。
-        </div>
       </div>
 
       <div v-if="overview" class="panel">
         <div class="panel-title">
-          <span>告警列表 <span class="sub">TEAM_ACTIVE_HIGH / DAG_STUCK / HEAP_PRESSURE</span></span>
+          <span>告警列表</span>
           <el-tag :type="alerts.length > 0 ? 'danger' : 'success'" size="small" effect="plain">
             {{ alerts.length > 0 ? `${alerts.length} 条告警` : '无告警' }}
           </el-tag>
@@ -410,7 +435,7 @@ async function submitOpsAction(): Promise<void> {
     <!-- ============================== 连接探活 ============================== -->
     <div class="panel">
       <div class="panel-title">
-        <span>连接探活 <span class="sub">{{ globalView ? '全部团队连接（平台 ADMIN）' : '当前团队连接' }} · 每 30 秒探活一次</span></span>
+        <span>连接探活 <span class="sub">{{ globalView ? '全部团队连接（平台 ADMIN）' : '当前团队连接' }}</span></span>
         <el-button size="small" :loading="probesLoading" @click="loadProbes">刷新探活</el-button>
       </div>
       <div v-if="probesError" class="hint-box danger">
@@ -458,7 +483,7 @@ async function submitOpsAction(): Promise<void> {
     <!-- ============================== 运维动作 ============================== -->
     <div class="panel">
       <div class="panel-title">
-        <span>运维动作申请 <span class="sub">危险动作仅记录审计留痕（executed=false），平台不执行任何命令</span></span>
+        <span>运维动作申请</span>
       </div>
       <div class="ops-grid">
         <div>
@@ -516,7 +541,7 @@ async function submitOpsAction(): Promise<void> {
             </el-descriptions>
           </div>
           <div v-else class="hint-box info ops-empty">
-            提交成功后，这里会展示审计留痕结果（auditRecorded / executed=false）以及人工执行指引。平台不会自动执行任何清理、重启或备份命令。
+            提交成功后，这里会展示审计留痕结果（auditRecorded / executed=false）以及人工执行指引。
           </div>
         </div>
       </div>
@@ -525,7 +550,7 @@ async function submitOpsAction(): Promise<void> {
     <!-- ============================== Runbook 指引 ============================== -->
     <div class="panel">
       <div class="panel-title">
-        <span>Runbook 运维指引 <span class="sub">覆盖常见故障与危险动作说明；命令仅作展示，平台不执行</span></span>
+        <span>Runbook 运维指引</span>
         <el-tag v-if="runbooks" size="small" :type="runbooks.commandsDisplayOnly ? 'info' : 'warning'" effect="plain">
           {{ runbooks.commandsDisplayOnly ? '命令仅展示（commandsDisplayOnly=true）' : '请确认命令展示策略' }}
         </el-tag>
@@ -584,9 +609,9 @@ async function submitOpsAction(): Promise<void> {
 
 .heap-card {
   border: 1px solid var(--dwm-border);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 10px 12px;
-  background: #fbfcfe;
+  background: var(--dwm-panel-alt);
   margin-bottom: 8px;
 }
 
@@ -603,52 +628,54 @@ async function submitOpsAction(): Promise<void> {
 }
 
 .heap-ratio {
-  font-size: 20px;
+  font-family: var(--dwm-font-display);
+  font-size: 22px;
   font-weight: 700;
 }
 
 .heap-bar {
   height: 10px;
-  border-radius: 5px;
-  background: #eef2f7;
+  border-radius: 2px;
+  background: #e9e1d0;
   overflow: hidden;
   margin: 8px 0 6px;
 }
 
 .heap-bar-fill {
   height: 100%;
-  border-radius: 5px;
-  background: #94a3b8;
+  border-radius: 2px;
+  background: #8a8578;
   transition: width 0.3s ease;
 }
 
 .heap-bar-fill.level-normal {
-  background: #16a34a;
+  background: #2f7d4f;
 }
 
 .heap-bar-fill.level-warn {
-  background: #f59e0b;
+  background: #b7791f;
 }
 
 .heap-bar-fill.level-critical {
-  background: #dc2626;
+  background: #b42318;
 }
 
 .heap-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 12px;
+  font-family: var(--dwm-font-mono);
+  font-size: 11.5px;
   color: var(--dwm-text-secondary);
 }
 
 .alert-card {
   border: 1px solid var(--dwm-border);
-  border-left: 4px solid #f59e0b;
-  border-radius: 8px;
+  border-left: 4px solid #b7791f;
+  border-radius: 5px;
   padding: 8px 12px;
   margin-bottom: 8px;
-  background: #fffdf7;
+  background: #fbf6ea;
 }
 
 .alert-head {
@@ -671,7 +698,7 @@ async function submitOpsAction(): Promise<void> {
 .alert-detail {
   margin-top: 2px;
   font-size: 12px;
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--dwm-font-mono);
   word-break: break-all;
 }
 
@@ -683,7 +710,7 @@ async function submitOpsAction(): Promise<void> {
 }
 
 .error-summary {
-  color: #b42318;
+  color: #a3221a;
   font-size: 12.5px;
   white-space: normal;
   word-break: break-word;
@@ -711,15 +738,15 @@ async function submitOpsAction(): Promise<void> {
 }
 
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
 }
 
 .ops-result {
-  border: 1px solid #f7c6c0;
-  border-radius: 10px;
+  border: 1px solid #ecc4ba;
+  border-radius: 5px;
   padding: 12px 14px;
-  background: #fffafa;
+  background: #fbf3ef;
 }
 
 .ops-result-head {

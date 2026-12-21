@@ -6,6 +6,7 @@ import { useTeamStore } from '@/stores/team'
 import { useUserStore } from '@/stores/user'
 import { describeError } from '@/utils/http'
 import { roleLabel } from '@/utils/labels'
+import PageGuide from '@/components/PageGuide.vue'
 
 const teamStore = useTeamStore()
 const userStore = useUserStore()
@@ -32,6 +33,35 @@ const canManage = computed(() => teamStore.can('OWNER'))
 const canView = computed(() => teamStore.can('VIEWER'))
 
 const roleOptions: TeamRole[] = ['OWNER', 'DEVELOPER', 'VIEWER']
+
+const guideLead = computed(
+  () =>
+    `当前团队：${team.value?.name ?? '—'}` +
+    (team.value ? `（code: ${team.value.code}，ID: ${team.value.id}）。` : '。'),
+)
+
+const guidePoints = [
+  {
+    term: '管理权限',
+    desc: '仅团队所有者（OWNER）或平台 ADMIN 可以修改团队信息、暂停/恢复团队及管理成员。',
+  },
+  {
+    term: '添加成员',
+    desc: '成员以 userId 关联；后端未提供按用户名搜索用户的接口（用户管理接口仅平台 ADMIN 可访问），因此按用户 ID 添加，添加后角色缓存立即刷新。',
+  },
+  {
+    term: '角色说明',
+    desc: 'OWNER：管理团队与全部资源；DEVELOPER：创建/编辑资产与提交执行；VIEWER：只读查看。',
+  },
+  {
+    term: '暂停行为',
+    desc: '暂停后排队中的任务不被派发（等待原因显示为「团队已暂停」），已运行任务不受影响；恢复后自动继续。',
+  },
+  {
+    term: '执行策略',
+    desc: '并发上限、队列上限等策略当前由平台统一配置，后端未提供团队级策略配置接口，本页不提供该项设置。',
+  },
+]
 
 onMounted(async () => {
   await reload()
@@ -169,12 +199,9 @@ async function removeMember(userId: number): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">01 / 工作台 · TEAM SETTINGS</div>
         <h1 class="page-title">团队成员与设置</h1>
-        <p class="page-subtitle">
-          当前团队：<strong>{{ team?.name ?? '—' }}</strong>
-          <span v-if="team" class="muted">（code: {{ team.code }}，ID: {{ team.id }}）</span>
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="reload">刷新</el-button>
@@ -189,6 +216,8 @@ async function removeMember(userId: number): Promise<void> {
         </el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="errorText" class="hint-box danger">
       {{ errorText }}
@@ -222,9 +251,6 @@ async function removeMember(userId: number): Promise<void> {
               {{ userStore.isAdmin ? 'ADMIN（视同全部角色）' : roleLabel(teamStore.currentRole) }}
             </el-descriptions-item>
           </el-descriptions>
-          <div class="hint-box info" style="margin-top: 12px">
-            团队执行策略（并发上限、队列上限等）当前由平台统一配置，后端未提供团队级策略配置接口，本页不提供该项设置。
-          </div>
         </div>
 
         <div class="panel">
@@ -269,9 +295,6 @@ async function removeMember(userId: number): Promise<void> {
               </template>
             </el-table-column>
           </el-table>
-          <div class="hint-box info" style="margin-top: 12px">
-            成员以 userId 关联；后端未提供按用户名搜索用户的接口（用户管理接口仅平台 ADMIN 可访问），因此这里按用户 ID 添加。
-          </div>
         </div>
       </div>
     </template>
@@ -295,11 +318,18 @@ async function removeMember(userId: number): Promise<void> {
     </el-dialog>
 
     <el-dialog v-model="addVisible" title="添加团队成员" width="460px" :close-on-click-modal="false">
+      <div class="dialog-guide">
+        <strong>按用户 ID 添加：</strong>后端未提供按用户名搜索用户的接口；添加后该用户立即获得对应团队角色。
+        <ul>
+          <li><strong>OWNER</strong>：管理团队与全部资源</li>
+          <li><strong>DEVELOPER</strong>：创建/编辑资产与提交执行</li>
+          <li><strong>VIEWER</strong>：只读查看</li>
+        </ul>
+      </div>
       <form class="dialog-form" @submit.prevent="submitAddMember">
         <label class="field">
           <span>用户 ID <em>*</em></span>
           <el-input v-model="addForm.userId" placeholder="请输入已注册用户的数字 ID" />
-          <span class="field-tip">添加后该用户立即获得对应团队角色（服务端角色缓存会失效刷新）</span>
         </label>
         <label class="field">
           <span>团队角色 <em>*</em></span>
@@ -307,7 +337,6 @@ async function removeMember(userId: number): Promise<void> {
             <el-option v-for="role in roleOptions" :key="role" :label="roleLabel(role)" :value="role" />
           </el-select>
         </label>
-        <div class="hint-box info">OWNER：管理团队与全部资源；DEVELOPER：创建/编辑资产与提交执行；VIEWER：只读查看。</div>
         <div v-if="addError" class="hint-box danger">{{ addError }}</div>
       </form>
       <template #footer>
@@ -325,21 +354,8 @@ async function removeMember(userId: number): Promise<void> {
   gap: 14px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-}
-
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
-}
-
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
 }
 </style>

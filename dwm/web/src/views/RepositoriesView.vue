@@ -8,6 +8,7 @@ import * as repoApi from '@/api/repositories'
 import * as connectionApi from '@/api/connections'
 import { useTeamStore } from '@/stores/team'
 import { describeError } from '@/utils/http'
+import PageGuide from '@/components/PageGuide.vue'
 
 interface RepoRow extends Repository {
   projectName: string
@@ -40,6 +41,22 @@ const connectionName = computed(() => {
   for (const item of connections.value) map[item.id] = item.name
   return map
 })
+
+const guideLead = computed(
+  () =>
+    `当前团队：${teamStore.currentTeamName} 下的全部代码库。代码库内管理 HQL 脚本（版本/Diff/回滚）、表元数据与数据样例、作业 DAG 定义。`,
+)
+
+const guidePoints = [
+  {
+    term: '归属关系',
+    desc: '代码库必须归属于某个项目；默认连接用于执行或采样时默认代入，未设置时可手动选择团队内的启用连接。',
+  },
+  {
+    term: '创建权限',
+    desc: '新建代码库需要 DEVELOPER 及以上角色；若当前团队还没有项目，请先到「项目」页创建项目。',
+  },
+]
 
 onMounted(async () => {
   await reload()
@@ -114,11 +131,9 @@ async function submitCreate(): Promise<void> {
 <template>
   <div class="page">
     <div class="page-header">
-      <div>
+      <div class="page-heading">
+        <div class="page-eyebrow">03 / 研发资产 · REPOSITORIES</div>
         <h1 class="page-title">代码库</h1>
-        <p class="page-subtitle">
-          当前团队：<strong>{{ teamStore.currentTeamName }}</strong> 下的全部代码库。代码库内管理 HQL 脚本（版本/Diff/回滚）、表元数据与数据样例、作业 DAG 定义。
-        </p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="reload">刷新</el-button>
@@ -126,6 +141,8 @@ async function submitCreate(): Promise<void> {
         <el-button @click="router.push('/projects')">前往项目</el-button>
       </div>
     </div>
+
+    <PageGuide :lead="guideLead" :points="guidePoints" />
 
     <div v-if="loadError" class="hint-box danger">
       {{ loadError }}
@@ -190,13 +207,15 @@ async function submitCreate(): Promise<void> {
     </div>
 
     <el-dialog v-model="dialogVisible" title="新建代码库" width="520px" :close-on-click-modal="false">
+      <div v-if="projects.length === 0" class="dialog-guide">
+        当前团队还没有项目，请先到「项目」页创建项目。
+      </div>
       <form class="dialog-form" @submit.prevent="submitCreate">
         <label class="field">
           <span>所属项目 <em>*</em></span>
           <el-select v-model="form.projectId" placeholder="选择项目" style="width: 100%" :disabled="projects.length === 0">
             <el-option v-for="proj in projects" :key="proj.id" :label="`${proj.name}（${proj.code}）`" :value="String(proj.id)" />
           </el-select>
-          <span v-if="projects.length === 0" class="field-tip">当前团队还没有项目，请先到「项目」页创建项目。</span>
         </label>
         <label class="field">
           <span>代码库名称 <em>*</em></span>
@@ -229,21 +248,8 @@ async function submitCreate(): Promise<void> {
   gap: 13px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 13px;
-  color: var(--dwm-text-secondary);
-}
-
 .field em {
-  color: #dc2626;
+  color: #b42318;
   font-style: normal;
-}
-
-.field-tip {
-  font-size: 12px;
-  color: var(--dwm-text-muted);
 }
 </style>

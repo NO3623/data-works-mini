@@ -146,9 +146,9 @@ function rowNumber(index: number): number {
   align-items: center;
   padding: 2px 8px;
   border-radius: 4px;
-  background: #fff7e0;
-  border: 1px dashed #f59e0b;
-  color: #a15c00;
+  background: #fbf1d8;
+  border: 1px dashed #b7791f;
+  color: #8a5600;
   font-weight: 600;
 }
 

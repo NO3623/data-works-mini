@@ -31,8 +31,10 @@ const html = computed(() => renderMarkdown(props.source ?? ''))
 .markdown-body :deep(h3),
 .markdown-body :deep(h4) {
   margin: 14px 0 8px;
+  font-family: var(--dwm-font-display);
   font-weight: 700;
   line-height: 1.4;
+  color: var(--dwm-text);
 }
 
 .markdown-body :deep(h1) {
@@ -66,25 +68,27 @@ const html = computed(() => renderMarkdown(props.source ?? ''))
 .markdown-body :deep(blockquote) {
   margin: 8px 0;
   padding: 6px 12px;
-  border-left: 3px solid #93c5fd;
-  background: #f5f9ff;
+  border-left: 3px solid var(--dwm-primary);
+  background: var(--dwm-panel-alt);
   color: var(--dwm-text-secondary);
 }
 
 .markdown-body :deep(code) {
   padding: 1px 5px;
-  border-radius: 4px;
-  background: #eef2f7;
-  font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  border-radius: 3px;
+  background: #efe9dc;
+  font-family: var(--dwm-font-mono);
   font-size: 12.5px;
 }
 
 .markdown-body :deep(pre.md-code) {
   margin: 10px 0;
   padding: 12px 14px;
-  border-radius: 8px;
-  background: #0f172a;
-  color: #e2e8f0;
+  border-left: 3px solid var(--dwm-primary);
+  border-radius: 4px;
+  background: var(--dwm-ink);
+  color: #e8e3d8;
+  font-family: var(--dwm-font-mono);
   overflow: auto;
 }
 
