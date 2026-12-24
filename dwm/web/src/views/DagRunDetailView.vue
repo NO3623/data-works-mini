@@ -560,7 +560,7 @@ function goDagDefinitions(): void {
             <span v-if="!scope.row.error && !scope.row.skipReason" class="muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="250" fixed="right">
           <template #default="scope">
             <div class="table-actions">
               <el-button size="small" @click.stop="selectNode(scope.row.nodeId)">查看</el-button>

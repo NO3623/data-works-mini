@@ -219,7 +219,7 @@ function nodeSummary(dag: DagView): string {
       <el-table-column label="更新时间" width="150">
         <template #default="scope">{{ formatTime(scope.row.updatedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="320" fixed="right">
+      <el-table-column label="操作" width="380" fixed="right">
         <template #default="scope">
           <div class="table-actions">
             <el-button

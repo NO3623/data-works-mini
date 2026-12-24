@@ -315,7 +315,7 @@ function openRepo(item: Repository): void {
             <el-tag v-else type="success" size="small" effect="plain">正常</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="330" fixed="right">
+        <el-table-column label="操作" width="380" fixed="right">
           <template #default="scope">
             <div class="table-actions">
               <el-button size="small" type="primary" plain @click="openRepo(scope.row)">打开</el-button>

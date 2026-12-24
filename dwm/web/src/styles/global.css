@@ -842,8 +842,33 @@ a:hover {
 
 .table-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  /* 操作列按钮固定在一行，不换行 */
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* 容器已用 gap 控制间距，去掉 Element Plus 相邻按钮的默认外边距 */
+.table-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* 固定列（fixed）必须是实色背景，否则横向滚动时会透出下方其他列的内容。
+   选择器需覆盖 Element Plus 的 `background: inherit`，故带上 wrapper 与 tr。 */
+.el-table__header-wrapper tr > th.el-table-fixed-column--left,
+.el-table__header-wrapper tr > th.el-table-fixed-column--right {
+  background: var(--el-table-header-bg-color);
+}
+
+.el-table__body-wrapper tr > td.el-table-fixed-column--left,
+.el-table__body-wrapper tr > td.el-table-fixed-column--right {
+  background: var(--dwm-panel);
+}
+
+.el-table__body-wrapper tr:hover > td.el-table-fixed-column--left,
+.el-table__body-wrapper tr:hover > td.el-table-fixed-column--right {
+  background: var(--el-table-row-hover-bg-color);
 }
 
 .pre-wrap {
